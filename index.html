@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Motogo</title>
+<meta name="description" content="Kan ik vandaag met de motor? Eén blik op regen, vorst, pekel, nat wegdek, wind en mist voor je rit heen en terug.">
+<meta name="theme-color" content="#15171a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Motogo">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  everyday, a quick yes/no before you put your boots on
+   IDEA   the telltale lights on a motorcycle dashboard: one big lamp that says go or no go
+   PICTURE the verdict as a full-bleed coloured field, then an hour strip like a rev-counter scale
+   COLOUR asphalt + go green / amber / stop red
+   TYPE   Barlow Condensed (road-sign lettering) + Inter
+   LAYOUT phone first: verdict field, two trip cards, hour strip, settings */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15171a);--ink:light-dark(#15171a,#f1f2f3);--mut:light-dark(#5d636b,#a3a9b1);--card:light-dark(#f2f3f4,#1f2226);--line:light-dark(#dfe2e5,#2c3035);--go:#1d9a55;--warn:#f0a00c;--stop:#d8322a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+.wrap{max-width:720px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left)) 40px max(16px,env(safe-area-inset-right))}
+h1,h2,.big{font-family:"Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:-.01em;line-height:1.05;margin:0}
+.verdict{color:#fff;background:#3a3f45;padding:calc(env(safe-area-inset-top) + 18px) 0 26px;transition:background .4s}
+.verdict.l0{background:var(--go)}.verdict.l1{background:var(--warn);color:#1a1300}.verdict.l2{background:var(--stop)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px}
+.top b{font-family:"Barlow Condensed",sans-serif;font-size:22px;letter-spacing:.01em}
+.iconbtn{background:rgba(0,0,0,.18);color:inherit;border:0;border-radius:22px;height:40px;padding:0 14px;font:500 15px Inter,sans-serif;cursor:pointer}
+.iconbtn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2b7fff;outline-offset:2px}
+.lamp{display:flex;align-items:center;gap:18px;margin-top:22px}
+.dot{flex:none;width:clamp(64px,18vw,92px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.75),rgba(255,255,255,.15) 45%,rgba(0,0,0,.12) 70%);box-shadow:0 0 0 6px rgba(0,0,0,.12),0 0 40px rgba(255,255,255,.35)}
+.big{font-size:clamp(44px,12vw,72px);font-weight:700}
+.sub{font-size:17px;margin-top:6px;font-weight:500}
+.seg{display:flex;gap:6px;margin-top:20px;flex-wrap:wrap}
+.seg button{border:0;border-radius:20px;height:38px;padding:0 14px;font:500 15px Inter,sans-serif;background:rgba(0,0,0,.16);color:inherit;cursor:pointer}
+.seg button[aria-pressed=true]{background:rgba(255,255,255,.92);color:#15171a}
+.trips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:18px}
+.card{background:var(--card);border-radius:16px;padding:16px}
+.card h2{font-size:28px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.pill{font:600 13px Inter,sans-serif;border-radius:12px;padding:3px 10px;color:#fff;white-space:nowrap}
+.p0{background:var(--go)}.p1{background:var(--warn);color:#1a1300}.p2{background:var(--stop)}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:12px 0 0;font-size:15px}
+.facts dt{color:var(--mut);font-size:13px}.facts dd{margin:0;font-weight:600;white-space:nowrap}
+.why{list-style:none;padding:0;margin:12px 0 0;font-size:15px}
+.why li{display:flex;gap:8px;align-items:baseline;padding:3px 0}
+.why li::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--go);transform:translateY(1px)}
+.why li.l1::before{background:var(--warn)}.why li.l2::before{background:var(--stop)}
+.sec{margin-top:26px}
+.sec h2{font-size:26px;margin-bottom:8px}
+.strip{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
+.hr{flex:1 0 42px;text-align:center;font-size:13px;scroll-snap-align:start}
+.hr .bar{height:44px;border-radius:8px;margin:4px 0;display:flex;align-items:flex-end;justify-content:center;color:#fff;font-weight:600;padding-bottom:4px}
+.hr .bar.l0{background:var(--go)}.hr .bar.l1{background:var(--warn);color:#1a1300}.hr .bar.l2{background:var(--stop)}
+.hr.trip .t{font-weight:700;color:var(--ink)}
+.hr .t{color:var(--mut)}
+.hr.trip .bar{box-shadow:inset 0 0 0 3px var(--ink)}
+.note{color:var(--mut);font-size:14px;margin-top:8px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.btn{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 15px Inter,sans-serif;padding:0 16px;cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.msg{background:var(--card);border-radius:12px;padding:12px 14px;margin-top:16px;font-size:15px}
+dialog{border:0;border-radius:18px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.dlg{padding:20px}
+.dlg h2{font-size:32px}
+fieldset{border:0;border-top:1px solid var(--line);margin:16px 0 0;padding:14px 0 0}
+legend{font-weight:600;padding:0}
+label{display:block;font-size:14px;color:var(--mut);margin-top:10px}
+input,select{font:16px Inter,sans-serif;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);color:var(--ink);width:100%}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.days{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.days label{margin:0;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;color:var(--ink);cursor:pointer}
+.days input{position:absolute;opacity:0;width:1px;height:1px}
+.days label:has(input:checked){background:var(--ink);color:var(--bg)}
+.days label:has(input:focus-visible){outline:3px solid #2b7fff}
+.res{list-style:none;padding:0;margin:6px 0 0}
+.res button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 2px;font:15px Inter,sans-serif;color:var(--ink);cursor:pointer;min-height:44px}
+.cur{font-weight:600;color:var(--ink);font-size:15px;margin-top:4px}
+@media (prefers-reduced-motion:reduce){.verdict{transition:none}}
+</style>
+</head>
+<body>
+<header class="verdict" id="verdict">
+  <div class="wrap" style="padding-bottom:0">
+    <div class="top"><b>Motogo</b><span id="stamp"></span><button class="iconbtn" id="openSet" type="button">Instellingen</button></div>
+    <div class="lamp"><div class="dot" aria-hidden="true"></div><div><h1 class="big" id="word">Even kijken…</h1><div class="sub" id="subline">Weer ophalen</div></div></div>
+    <div class="seg" role="group" aria-label="Dag"><button type="button" id="dToday">Vandaag</button><button type="button" id="dTom">Morgen</button></div>
+    <div class="seg" role="group" aria-label="Soort rit"><button type="button" id="mWork">Naar werk</button><button type="button" id="mFree">Ritje voor de lol</button></div>
+  </div>
+</header>
+<main class="wrap">
+  <div id="msg"></div>
+  <div class="trips" id="trips"></div>
+  <section class="sec"><h2 id="stripTitle">Per uur</h2><div class="strip" id="strip"></div>
+    <p class="note">Omrand: de uren van je rit. Getal: temperatuur in °C.</p></section>
+  <section class="sec"><h2>Pekel</h2>
+    <p class="note" id="pekelNote" style="margin-top:0"></p>
+    <div class="row"><button class="btn" id="clean" type="button">De weg is schoon, pekel is weg</button><button class="btn" id="unclean" type="button" hidden>Pekelwaarschuwing weer aan</button></div></section>
+  <section class="sec"><h2>Hoe de app beslist</h2>
+    <ul class="why" id="rules"></ul>
+    <p class="note">Nat wegdek en pekel zijn schattingen op basis van gevallen regen, verdamping en temperatuur in de afgelopen dagen; wat er echt op de weg ligt kan de app niet zien. Weerdata: <a href="https://open-meteo.com/" style="color:inherit">Open-Meteo</a>.</p>
+    <div class="row"><button class="btn" id="refresh" type="button">Vernieuw</button></div>
+  </section>
+</main>
+
+<dialog id="set">
+  <form class="dlg" id="setForm" method="dialog">
+    <h2>Instellingen</h2>
+    <p class="note" id="setIntro">Alles wordt alleen op deze telefoon bewaard.</p>
+    <fieldset><legend>Thuis</legend>
+      <div class="cur" id="homeCur">Nog niet ingesteld</div>
+      <div class="row" style="margin-top:6px"><input id="homeQ" placeholder="Plaats, bijv. Amersfoort" autocomplete="off" style="flex:1 1 180px"><button class="btn" type="button" id="homeSearch">Zoek</button><button class="btn" type="button" id="homeGeo">Mijn locatie</button></div>
+      <ul class="res" id="homeRes"></ul>
+    </fieldset>
+    <fieldset><legend>Werk</legend>
+      <div class="cur" id="workCur">Nog niet ingesteld</div>
+      <div class="row" style="margin-top:6px"><input id="workQ" placeholder="Plaats, bijv. Utrecht" autocomplete="off" style="flex:1 1 180px"><button class="btn" type="button" id="workSearch">Zoek</button></div>
+      <ul class="res" id="workRes"></ul>
+    </fieldset>
+    <fieldset><legend>Ritten naar je werk</legend>
+      <div class="two"><div><label for="dep">Vertrek heen</label><input type="time" id="dep"></div><div><label for="ret">Vertrek terug</label><input type="time" id="ret"></div></div>
+      <label for="dur">Rijtijd (minuten)</label><input type="number" id="dur" min="5" max="240" step="5" inputmode="numeric">
+      <label>Werkdagen</label><div class="days" id="days"></div>
+    </fieldset>
+    <fieldset><legend>Ritje voor de lol</legend>
+      <div class="two"><div><label for="f0">Vanaf</label><input type="time" id="f0"></div><div><label for="f1">Tot</label><input type="time" id="f1"></div></div>
+    </fieldset>
+    <fieldset><legend>Grenzen</legend>
+      <label for="bft">Te harde wind vanaf windkracht</label>
+      <select id="bft"><option value="5">5 (vanaf 29 km/u)</option><option value="6">6 (vanaf 39 km/u)</option><option value="7">7 (vanaf 50 km/u)</option><option value="8">8 (vanaf 62 km/u)</option></select>
+      <label for="vis">Te dichte mist bij zicht onder (meter)</label>
+      <select id="vis"><option value="100">100 m</option><option value="200">200 m (KNMI: dichte mist)</option><option value="500">500 m</option></select>
+    </fieldset>
+    <div class="row" style="justify-content:flex-end;margin-top:20px"><button class="btn" value="cancel" id="setCancel">Annuleer</button><button class="btn pri" type="button" id="setSave">Bewaar</button></div>
+  </form>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
