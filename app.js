@@ -4,7 +4,9 @@
 const $ = s => document.querySelector(s);
 const KEY = 'motogo', CACHE = 'motogo-cache2';
 const DEF = {home: null, work: null, dep: '07:30', ret: '17:00', dur: 30, days: [1, 2, 3, 4, 5],
-  wk: ['09:00', '13:00', '18:00'], bft: 6, vis: 200, clean: ''};
+  bft: 6, vis: 200, clean: ''};
+// vaste dagdelen voor vrije dagen
+const PARTS = [['Ochtend', '08:00', '12:00'], ['Middag', '12:00', '18:00'], ['Avond', '18:00', '22:00']];
 const DN = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
 const MN = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 const BFT = [0, 1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118]; // ondergrens km/u per windkracht
@@ -22,7 +24,7 @@ const SALT_WASH = 8;     // mm regen na het strooien om de pekel weg te spoelen
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (e) { return d; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 let cfg = {...DEF, ...load(KEY, {})};
-if (!Array.isArray(cfg.wk) || cfg.wk.length !== 3) cfg.wk = DEF.wk.slice();
+delete cfg.wk;
 let data = null, fetchedAt = 0, sel = null;
 
 const pad = n => String(n).padStart(2, '0');
@@ -57,7 +59,7 @@ function prep(L) {
 }
 
 const shortDay = ts => { const d = new Date(ts.slice(0, 10) + 'T12:00'); return `${DN[d.getDay()]} ${d.getDate()} ${MN[d.getMonth()]}`; };
-const deg = x => `${fmt(x, Math.abs(x) < 5 ? 1 : 0)} °C`;
+const deg = x => `${fmt(x, Math.abs(x) < 5 ? 1 : 0)}\u00a0°C`;
 
 // Elk uur krijgt per onderwerp een regel: lv (0 go, 1 twijfel, 2 no go), txt voor de lijst, sum voor het blokje bovenin.
 // sev bepaalt welk uur/welke plaats het zwaarst weegt als het niveau gelijk is.
@@ -127,7 +129,7 @@ function evalSpan(locs, day, hours) {
   return {lv, rows, worst, n, per};
 }
 
-// tijdvakken van een dag: werkdag = heen + terug, vrije dag = ochtend + middag
+// tijdvakken van een dag: werkdag = heen + terug, vrije dag = ochtend, middag en avond
 function slotsFor(d) {
   const work = cfg.work && cfg.days.includes(d.getDay());
   if (work) {
@@ -136,10 +138,8 @@ function slotsFor(d) {
       {name: 'Heen', label: cfg.dep, route: `${cfg.home.name} → ${cfg.work.name}`, hrs: hoursOf(a, a + cfg.dur), end: a + cfg.dur},
       {name: 'Terug', label: cfg.ret, route: `${cfg.work.name} → ${cfg.home.name}`, hrs: hoursOf(b, b + cfg.dur), end: b + cfg.dur}]};
   }
-  const [m0, m1, m2] = cfg.wk.map(mins);
-  return {work, slots: [
-    {name: 'Ochtend', label: `${cfg.wk[0]}–${cfg.wk[1]}`, route: `Rond ${cfg.home.name}`, hrs: hoursOf(m0, m1), end: m1, block: true},
-    {name: 'Middag', label: `${cfg.wk[1]}–${cfg.wk[2]}`, route: `Rond ${cfg.home.name}`, hrs: hoursOf(m1, m2), end: m2, block: true}]};
+  return {work, slots: PARTS.map(([name, a, b]) =>
+    ({name, label: `${+a.slice(0, 2)}–${+b.slice(0, 2)} uur`, route: `Rond ${cfg.home.name}`, hrs: hoursOf(mins(a), mins(b)), end: mins(b), block: true}))};
 }
 
 function judgeDay(d) {
@@ -166,14 +166,14 @@ function judgeDay(d) {
 function autoDay() {
   const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
   const {slots} = slotsFor(addDays(0));
-  return nowM > slots[1].end ? 1 : 0;
+  return nowM > slots[slots.length - 1].end ? 1 : 0;
 }
 
 // ---------- weergave ----------
 function dayName(d) {
   const diff = Math.round((d - addDays(0)) / 864e5);
   const base = diff === 0 ? 'Vandaag' : diff === 1 ? 'Morgen' : DN[d.getDay()][0].toUpperCase() + DN[d.getDay()].slice(1);
-  return {base, full: `${base} ${diff < 2 ? DN[d.getDay()] + ' ' : ''}${d.getDate()} ${MN[d.getMonth()]}`};
+  return {base, full: `${base} ${d.getDate()} ${MN[d.getMonth()]}`};
 }
 
 function render() {
@@ -184,7 +184,8 @@ function render() {
   const J = judgeDay(addDays(sel)), nm = dayName(J.d);
   setHero(J.lv, J.lv == null ? '?' : WORD[J.lv]);
   $('#when').textContent = `${nm.full} · ${J.isWork ? 'werkdag' : 'vrije dag'}`;
-  $('#slots').innerHTML = J.slots.map(s => `<div class="slot l${s.lv ?? 0}"><div class="k">${esc(s.name)} ${esc(s.label)}</div>
+  $('#slots').className = 'slots n' + J.slots.length;
+  $('#slots').innerHTML = J.slots.map(s => `<div class="slot l${s.lv ?? 0}"><div class="k"><b>${esc(s.name)}</b> <span>${esc(s.label)}</span></div>
     <div class="v cond"><i></i>${s.lv == null ? '–' : WORD[s.lv]}</div><div class="r">${esc(s.why || 'Alles in orde')}</div></div>`).join('');
   $('#det').innerHTML = J.slots.map(detail).join('');
   renderStrip(J, nm.base);
@@ -211,7 +212,7 @@ function detail(s) {
 function renderStrip(J, base) {
   $('#stripT').textContent = `Per uur, ${base.toLowerCase()}`;
   const [home, work] = data, locs = J.isWork ? [home, work] : [home];
-  const on = new Set(J.slots.flatMap(s => s.hrs)), out = [];
+  const on = new Set(J.isWork ? J.slots.flatMap(s => s.hrs) : []), out = [];
   for (let H = 6; H <= 22; H++) {
     let lv = 0, t = null;
     for (const L of locs) { const i = idx(L, J.day, H); if (i < 0) continue; lv = Math.max(lv, evalHour(L, i).lv); t = t == null ? L.h.temperature_2m[i] : Math.min(t, L.h.temperature_2m[i]); }
@@ -225,7 +226,7 @@ function renderDays(offs) {
   $('#days').innerHTML = offs.map(o => {
     const J = judgeDay(addDays(o)), nm = dayName(J.d);
     const tags = J.slots.map(s => `<span class="tag l${s.lv ?? 0}"><i></i>${esc(s.name)}</span>`).join('');
-    return `<li><button type="button" data-o="${o}" aria-current="${o === sel}"><span class="d">${esc(nm.base)}<small>${J.d.getDate()} ${MN[J.d.getMonth()]} · ${J.isWork ? 'werkdag' : 'vrij'}</small></span>${tags}</button></li>`;
+    return `<li><button type="button" data-o="${o}" aria-current="${o === sel}"><span class="d">${esc(nm.base)}<small>${J.d.getDate()} ${MN[J.d.getMonth()]} · ${J.isWork ? 'werkdag' : 'vrij'}</small></span><span class="tags">${tags}</span></button></li>`;
   }).join('');
   $('#days').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { sel = +b.dataset.o; render(); window.scrollTo({top: 0, behavior: 'smooth'}); }));
 }
@@ -254,7 +255,7 @@ function renderRules() {
     `Wind: windkracht ${cfg.bft} of meer, of stoten vanaf 75 km/u`,
     `Mist: zicht onder ${cfg.vis} meter`,
     'Kou op zich telt niet mee',
-    'Werkdag: go als heen én terug go zijn. Vrije dag: go als de ochtend of de middag go is',
+    'Werkdag: go als heen én terug go zijn. Vrije dag: go als de ochtend, middag of avond go is',
   ].map(t => `<li>${esc(t)}</li>`).join('');
 }
 
@@ -303,7 +304,6 @@ function openSettings() {
   $('#setIntro').textContent = cfg.home ? '' : 'Welkom! Vul in waar je woont en werkt en wanneer je rijdt.';
   $('#setIntro').hidden = !!cfg.home;
   $('#dep').value = draft.dep; $('#ret').value = draft.ret;
-  $('#m0').value = draft.wk[0]; $('#m1').value = draft.wk[1]; $('#m2').value = draft.wk[2];
   $('#wd').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="checkbox" value="${d}" ${draft.days.includes(d) ? 'checked' : ''} aria-label="${DN[d]}">${DN[d].slice(0, 2)}</label>`).join('');
   seg('dur', [15, 20, 30, 45, 60].map(v => [v, `${v} min`]), 'dur');
   seg('bft', [5, 6, 7, 8].map(v => [v, String(v)]), 'bft');
@@ -375,19 +375,11 @@ function sums() {
   $('#workSum').textContent = !draft.work ? 'Stel een werkplek in om op werkdagen heen en terug te laten beoordelen.'
     : !days.length ? 'Geen werkdagen gekozen: elke dag geldt als vrije dag.'
     : `Op ${dayList(days)} beoordeelt Motogo heen (${dep}–${plus(dep, draft.dur)}) en terug (${ret}–${plus(ret, draft.dur)}).`;
-  const m0 = $('#m0').value, m1 = $('#m1').value, m2 = $('#m2').value;
-  $('#m1o').textContent = m1 || '–';
-  const okT = m0 && m1 && m2 && mins(m0) < mins(m1) && mins(m1) < mins(m2);
-  $('#freeSum').textContent = okT ? 'Op vrije dagen krijg je een go of no go voor de ochtend en de middag apart.' : 'De tijden moeten oplopen: ochtend begint vóór de middag, middag eindigt erna.';
-  $('#freeSum').classList.toggle('err', !okT);
   $('#limSum').textContent = `No go bij gemiddeld ${BFT_KMH[draft.bft]} km/u wind of meer, en bij zicht onder ${draft.vis} meter.`;
 }
 
 function saveSettings() {
   if (!draft.home) { const i = $('#homeQ'); if (i) { i.focus(); i.placeholder = 'Kies eerst je woonplaats'; } $('.dbody').scrollTop = 0; return; }
-  const m = ['m0', 'm1', 'm2'].map(id => $('#' + id).value);
-  if (!(m.every(Boolean) && mins(m[0]) < mins(m[1]) && mins(m[1]) < mins(m[2]))) { $('#freeSum').scrollIntoView({block: 'center'}); return; }
-  draft.wk = m;
   draft.dep = $('#dep').value || DEF.dep; draft.ret = $('#ret').value || DEF.ret;
   draft.days = [...document.querySelectorAll('#wd input:checked')].map(i => +i.value);
   const moved = JSON.stringify([draft.home, draft.work].map(p => p && [p.lat, p.lon])) !== JSON.stringify([cfg.home, cfg.work].map(p => p && [p.lat, p.lon]));
@@ -399,7 +391,7 @@ function saveSettings() {
 // ---------- events ----------
 $('#openSet').addEventListener('click', openSettings);
 $('#setSave').addEventListener('click', saveSettings);
-['dep', 'ret', 'm0', 'm1', 'm2'].forEach(id => $('#' + id).addEventListener('input', sums));
+['dep', 'ret'].forEach(id => $('#' + id).addEventListener('input', sums));
 $('#wd').addEventListener('change', sums);
 dlg.addEventListener('close', () => { delete $('#homeBox').dataset.edit; delete $('#workBox').dataset.edit; });
 $('#refresh').addEventListener('click', () => refresh(true));

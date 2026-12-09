@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Motogo</title>
-<meta name="description" content="Kan ik vandaag met de motor? Go of no go voor heen en terug op werkdagen, en voor ochtend en middag op vrije dagen.">
+<meta name="description" content="Kan ik vandaag met de motor? Go of no go voor heen en terug op werkdagen, en voor ochtend, middag en avond op vrije dagen.">
 <meta name="theme-color" content="#15171a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -43,8 +43,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .gear svg{width:22px;height:22px}
 .word{font-size:clamp(76px,24vw,128px);font-weight:700;margin:14px 0 0}
 .slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
+.slots.n3{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.slots.n3 .slot{padding:10px}
+.slots.n3 .slot .v{font-size:clamp(22px,6.6vw,34px);gap:6px;white-space:nowrap}
+.slots.n3 .slot .k span{display:block}
+.slots.n3 .slot .v i{width:11px;height:11px}
+.slots.n3 .slot .k,.slots.n3 .slot .r{font-size:13px}
 .slot{background:rgba(255,255,255,.94);color:#141618;border-radius:14px;padding:12px 14px;border:0;text-align:left;display:block;width:100%}
 .slot .k{font-size:14px;color:#60666e;font-weight:500}
+.slot .k b{color:#141618;font-weight:600}
 .slot .v{font-size:34px;font-weight:700;display:flex;align-items:center;gap:8px;margin-top:2px}
 .slot .v i{width:14px;height:14px;border-radius:50%;flex:none;background:var(--go)}
 .slot.l1 .v i{background:var(--mid)}.slot.l2 .v i{background:var(--no)}
@@ -54,7 +61,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 h2{font:700 26px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;margin:28px 0 10px}
 .msg{background:var(--card);border-radius:12px;padding:12px 14px;margin-top:16px;font-size:15px}
-.det{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.det{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:20px 14px}
 .det section{border-top:3px solid var(--go);padding-top:8px}
 .det section.l1{border-color:var(--mid)}.det section.l2{border-color:var(--no)}
 .det h3{margin:0;font-size:15px;font-weight:600}
@@ -77,9 +84,10 @@ h2{font:700 26px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;margin:28px 0 
 .btn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-weight:500}
 .btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .days{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
-.days button{width:100%;border:0;background:none;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 2px;min-height:52px;text-align:left}
+.days button{width:100%;border:0;background:none;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 2px;min-height:52px;text-align:left}
 .days button[aria-current=true]{font-weight:600}
 .days .d small{display:block;color:var(--mut);font-size:13px;font-weight:400}
+.tags{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 12px}
 .tag{display:inline-flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}
 .tag i{width:12px;height:12px;border-radius:50%;background:var(--go)}
 .tag.l1 i{background:var(--mid)}.tag.l2 i{background:var(--no)}
@@ -107,9 +115,6 @@ dialog form{display:flex;flex-direction:column;height:100%}
 .hint.err{color:var(--no);font-weight:600}
 input{font:16px Inter,sans-serif;height:40px;border:1px solid var(--line);border-radius:9px;padding:0 10px;background:var(--card);color:var(--ink);width:100%}
 input[type=time]{width:auto;min-width:92px;text-align:center;padding:0 8px}
-.rng input[type=time]{min-width:84px}
-.rng{display:flex;align-items:center;gap:6px;white-space:nowrap}
-.rng output{min-width:64px;text-align:center;color:var(--mut)}
 .wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .wd label{height:40px;display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;cursor:pointer;position:relative;font-size:15px}
 .wd input{position:absolute;opacity:0;width:1px;height:1px}
@@ -130,7 +135,7 @@ input[type=time]{width:auto;min-width:92px;text-align:center;padding:0 8px}
 .sug .note{padding:8px 2px;margin:0}
 .geo{border:0;background:none;color:#1f6feb;font-size:15px;min-height:40px;padding:0;margin-top:4px}
 @media(max-width:600px){dialog{width:100vw;height:100dvh;border-radius:0}}
-@media(max-width:600px){.det{grid-template-columns:minmax(0,1fr);gap:20px}}
+@media(max-width:600px){.det{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:380px){.slot .v{font-size:28px}}
 @media(prefers-reduced-motion:reduce){.hero{transition:none}}
 </style>
@@ -181,12 +186,6 @@ input[type=time]{width:auto;min-width:92px;text-align:center;padding:0 8px}
       </div>
       <p class="hint" id="workSum"></p>
 
-      <h3 class="gh">Vrije dagen</h3>
-      <div class="grp">
-        <div class="line"><span>Ochtend</span><span class="rng"><input type="time" id="m0" aria-label="Ochtend vanaf"> – <input type="time" id="m1" aria-label="Ochtend tot"></span></div>
-        <div class="line"><span>Middag</span><span class="rng"><output id="m1o"></output> – <input type="time" id="m2" aria-label="Middag tot"></span></div>
-      </div>
-      <p class="hint" id="freeSum"></p>
 
       <h3 class="gh">Grenzen</h3>
       <div class="grp">
