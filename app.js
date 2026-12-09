@@ -287,64 +287,121 @@ async function refresh(force) {
 // ---------- instellingen ----------
 const dlg = $('#set');
 let draft = null;
+const BFT_KMH = {5: 29, 6: 39, 7: 50, 8: 62};
+
+// knoppenrij om één waarde te kiezen
+function seg(id, opts, key) {
+  const el = $('#' + id);
+  el.innerHTML = opts.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${draft[key] === v}">${esc(t)}</button>`).join('');
+  el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    draft[key] = +b.dataset.v; el.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); sums();
+  }));
+}
+
 function openSettings() {
   draft = JSON.parse(JSON.stringify(cfg));
-  $('#setIntro').textContent = cfg.home ? 'Alles wordt alleen op deze telefoon bewaard.' : 'Vul in waar je woont en werkt en wanneer je rijdt. Alles wordt alleen op deze telefoon bewaard.';
-  $('#dep').value = draft.dep; $('#ret').value = draft.ret; $('#dur').value = draft.dur;
-  ['m0', 'm1', 'm2'].forEach((id, k) => { $('#' + id).value = draft.wk[k]; });
-  $('#bft').value = String(draft.bft); $('#vis').value = String(draft.vis);
-  $('#wd').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="checkbox" value="${d}" ${draft.days.includes(d) ? 'checked' : ''}>${DN[d].slice(0, 2)}</label>`).join('');
-  $('#homeRes').innerHTML = $('#workRes').innerHTML = '';
-  showCur();
+  $('#setIntro').textContent = cfg.home ? '' : 'Welkom! Vul in waar je woont en werkt en wanneer je rijdt.';
+  $('#setIntro').hidden = !!cfg.home;
+  $('#dep').value = draft.dep; $('#ret').value = draft.ret;
+  $('#m0').value = draft.wk[0]; $('#m1').value = draft.wk[1]; $('#m2').value = draft.wk[2];
+  $('#wd').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="checkbox" value="${d}" ${draft.days.includes(d) ? 'checked' : ''} aria-label="${DN[d]}">${DN[d].slice(0, 2)}</label>`).join('');
+  seg('dur', [15, 20, 30, 45, 60].map(v => [v, `${v} min`]), 'dur');
+  seg('bft', [5, 6, 7, 8].map(v => [v, String(v)]), 'bft');
+  seg('vis', [100, 200, 500].map(v => [v, `${v} m`]), 'vis');
+  placeUI('home'); placeUI('work'); sums();
   dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', '');
+  $('.dbody').scrollTop = 0;
 }
-function showCur() {
-  $('#homeCur').textContent = draft.home ? draft.home.name : 'Nog niet ingesteld';
-  $('#workCur').textContent = draft.work ? draft.work.name : 'Nog niet ingesteld: dan geldt elke dag als vrije dag';
+
+// locatie: vaste regel met Wijzig, of een zoekveld met suggesties terwijl je typt
+function placeUI(which) {
+  const box = $(`#${which}Box`), p = draft[which], lab = which === 'home' ? 'Thuis' : 'Werk (niet verplicht)';
+  if (p && !box.dataset.edit) {
+    box.innerHTML = `<div class="lab">${lab}</div><div class="chip"><span><b>${esc(p.name)}</b>${p.region ? `<small>${esc(p.region)}</small>` : ''}</span>
+      <span class="acts"><button type="button" class="lnk" data-a="edit">Wijzig</button>${which === 'work' ? '<button type="button" class="lnk" data-a="del">Wis</button>' : ''}</span></div>`;
+    box.querySelector('[data-a=edit]').addEventListener('click', () => { box.dataset.edit = '1'; placeUI(which); box.querySelector('input').focus(); });
+    box.querySelector('[data-a=del]')?.addEventListener('click', () => { draft.work = null; placeUI('work'); sums(); });
+    return;
+  }
+  box.innerHTML = `<label class="lab" for="${which}Q">${lab}</label>
+    <input id="${which}Q" type="search" placeholder="${which === 'home' ? 'Typ je woonplaats' : 'Typ je werkplaats'}" autocomplete="off" enterkeyhint="search">
+    ${which === 'home' ? '<button type="button" class="geo" id="homeGeo">Gebruik mijn huidige locatie</button>' : ''}
+    <ul class="sug" id="${which}Sug"></ul>`;
+  const inp = box.querySelector('input'), ul = box.querySelector('.sug');
+  let timer = 0, res = [], seq = 0;
+  const pick = x => { draft[which] = x; delete box.dataset.edit; placeUI(which); sums(); };
+  inp.addEventListener('input', () => {
+    clearTimeout(timer); const q = inp.value.trim();
+    if (q.length < 2) { ul.innerHTML = ''; return; }
+    timer = setTimeout(async () => {
+      const my = ++seq;
+      try {
+        const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=nl&format=json`);
+        const j = await r.json(); if (my !== seq) return;
+        res = (j.results || []).map(x => ({name: x.name, region: [x.admin1, x.country].filter(Boolean).join(', '), lat: +x.latitude.toFixed(3), lon: +x.longitude.toFixed(3)}));
+        ul.innerHTML = res.length ? res.map((x, k) => `<li><button type="button" data-k="${k}">${esc(x.name)} <small>${esc(x.region)}</small></button></li>`).join('')
+          : '<li class="note">Niets gevonden. Probeer een andere schrijfwijze.</li>';
+        ul.querySelectorAll('button').forEach(b => b.addEventListener('click', () => pick(res[+b.dataset.k])));
+      } catch (e) { ul.innerHTML = '<li class="note">Zoeken lukt niet zonder internet.</li>'; }
+    }, 250);
+  });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (res[0]) pick(res[0]); } });
+  if (p) inp.addEventListener('blur', () => setTimeout(() => { if (box.dataset.edit && !box.contains(document.activeElement) && !inp.value) { delete box.dataset.edit; placeUI(which); } }, 200));
+  box.querySelector('#homeGeo')?.addEventListener('click', () => {
+    if (!navigator.geolocation) return;
+    ul.innerHTML = '<li class="note">Locatie bepalen…</li>';
+    navigator.geolocation.getCurrentPosition(pos => pick({name: 'Huidige locatie', region: '', lat: +pos.coords.latitude.toFixed(3), lon: +pos.coords.longitude.toFixed(3)}),
+      () => { ul.innerHTML = '<li class="note">Locatie niet beschikbaar. Typ je woonplaats.</li>'; }, {timeout: 10000});
+  });
 }
-async function search(which) {
-  const q = $(`#${which}Q`).value.trim(), ul = $(`#${which}Res`);
-  if (!q) return;
-  ul.innerHTML = '<li class="note">Zoeken…</li>';
-  try {
-    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=nl&format=json`);
-    const res = (await r.json()).results || [];
-    if (!res.length) { ul.innerHTML = '<li class="note">Niets gevonden. Probeer een andere schrijfwijze.</li>'; return; }
-    ul.innerHTML = res.map((x, k) => `<li><button type="button" data-k="${k}">${esc(x.name)}<span class="note"> · ${esc([x.admin1, x.country].filter(Boolean).join(', '))}</span></button></li>`).join('');
-    ul.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
-      const x = res[+b.dataset.k]; draft[which] = {name: x.name, lat: +x.latitude.toFixed(3), lon: +x.longitude.toFixed(3)};
-      ul.innerHTML = ''; $(`#${which}Q`).value = ''; showCur();
-    }));
-  } catch (e) { ul.innerHTML = '<li class="note">Zoeken lukt niet zonder internet.</li>'; }
+
+const plus = (t, m) => { const x = mins(t) + m; return `${pad(Math.floor(x / 60) % 24)}:${pad(x % 60)}`; };
+const dayList = ds => {
+  const order = [1, 2, 3, 4, 5, 6, 0].filter(d => ds.includes(d)), ab = d => DN[d].slice(0, 2);
+  if (!order.length) return '';
+  const runs = []; let run = [order[0]];
+  for (let k = 1; k < order.length; k++) {
+    const prev = [1, 2, 3, 4, 5, 6, 0].indexOf(run[run.length - 1]), cur = [1, 2, 3, 4, 5, 6, 0].indexOf(order[k]);
+    if (cur === prev + 1) run.push(order[k]); else { runs.push(run); run = [order[k]]; }
+  }
+  runs.push(run);
+  return runs.map(r => r.length > 2 ? `${ab(r[0])}–${ab(r[r.length - 1])}` : r.map(ab).join(', ')).join(', ');
+};
+
+// zinnetjes onder elk onderdeel: wat betekent deze instelling?
+function sums() {
+  const dep = $('#dep').value || draft.dep, ret = $('#ret').value || draft.ret;
+  const days = [...document.querySelectorAll('#wd input:checked')].map(i => +i.value);
+  $('#workSum').textContent = !draft.work ? 'Stel een werkplek in om op werkdagen heen en terug te laten beoordelen.'
+    : !days.length ? 'Geen werkdagen gekozen: elke dag geldt als vrije dag.'
+    : `Op ${dayList(days)} beoordeelt Motogo heen (${dep}–${plus(dep, draft.dur)}) en terug (${ret}–${plus(ret, draft.dur)}).`;
+  const m0 = $('#m0').value, m1 = $('#m1').value, m2 = $('#m2').value;
+  $('#m1o').textContent = m1 || '–';
+  const okT = m0 && m1 && m2 && mins(m0) < mins(m1) && mins(m1) < mins(m2);
+  $('#freeSum').textContent = okT ? 'Op vrije dagen krijg je een go of no go voor de ochtend en de middag apart.' : 'De tijden moeten oplopen: ochtend begint vóór de middag, middag eindigt erna.';
+  $('#freeSum').classList.toggle('err', !okT);
+  $('#limSum').textContent = `No go bij gemiddeld ${BFT_KMH[draft.bft]} km/u wind of meer, en bij zicht onder ${draft.vis} meter.`;
 }
-function geo() {
-  if (!navigator.geolocation) return;
-  $('#homeCur').textContent = 'Locatie bepalen…';
-  navigator.geolocation.getCurrentPosition(p => {
-    draft.home = {name: 'Thuis', lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3)}; showCur();
-  }, () => { showCur(); $('#homeRes').innerHTML = '<li class="note">Locatie niet beschikbaar. Zoek je woonplaats op naam.</li>'; }, {timeout: 10000});
-}
+
 function saveSettings() {
-  if (!draft.home) { $('#homeRes').innerHTML = '<li class="note">Kies eerst waar je woont.</li>'; $('#homeQ').focus(); return; }
+  if (!draft.home) { const i = $('#homeQ'); if (i) { i.focus(); i.placeholder = 'Kies eerst je woonplaats'; } $('.dbody').scrollTop = 0; return; }
+  const m = ['m0', 'm1', 'm2'].map(id => $('#' + id).value);
+  if (!(m.every(Boolean) && mins(m[0]) < mins(m[1]) && mins(m[1]) < mins(m[2]))) { $('#freeSum').scrollIntoView({block: 'center'}); return; }
+  draft.wk = m;
   draft.dep = $('#dep').value || DEF.dep; draft.ret = $('#ret').value || DEF.ret;
-  draft.dur = Math.min(180, Math.max(5, +$('#dur').value || DEF.dur));
-  const wk = ['m0', 'm1', 'm2'].map((id, k) => $('#' + id).value || DEF.wk[k]);
-  draft.wk = mins(wk[0]) < mins(wk[1]) && mins(wk[1]) < mins(wk[2]) ? wk : DEF.wk.slice();
-  draft.bft = +$('#bft').value; draft.vis = +$('#vis').value;
   draft.days = [...document.querySelectorAll('#wd input:checked')].map(i => +i.value);
-  const moved = JSON.stringify([draft.home, draft.work]) !== locKey();
+  const moved = JSON.stringify([draft.home, draft.work].map(p => p && [p.lat, p.lon])) !== JSON.stringify([cfg.home, cfg.work].map(p => p && [p.lat, p.lon]));
+  delete $('#homeBox').dataset.edit; delete $('#workBox').dataset.edit;
   cfg = draft; store(KEY, cfg); dlg.close(); sel = null;
-  if (moved || !data) { data = null; refresh(true); } else reprep();
+  if (moved || !data) { data = null; refresh(true); } else { reprep(); stamp(); }
 }
 
 // ---------- events ----------
 $('#openSet').addEventListener('click', openSettings);
 $('#setSave').addEventListener('click', saveSettings);
-$('#homeSearch').addEventListener('click', () => search('home'));
-$('#workSearch').addEventListener('click', () => search('work'));
-$('#homeQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search('home'); } });
-$('#workQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search('work'); } });
-$('#homeGeo').addEventListener('click', geo);
+['dep', 'ret', 'm0', 'm1', 'm2'].forEach(id => $('#' + id).addEventListener('input', sums));
+$('#wd').addEventListener('change', sums);
+dlg.addEventListener('close', () => { delete $('#homeBox').dataset.edit; delete $('#workBox').dataset.edit; });
 $('#refresh').addEventListener('click', () => refresh(true));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { sel = null; refresh(false); render(); } });
 
