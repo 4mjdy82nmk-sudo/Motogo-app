@@ -12,6 +12,7 @@ const MN = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt'
 const BFT = [0, 1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118]; // ondergrens km/u per windkracht
 const SNOW_ICE = [56, 57, 66, 67, 71, 73, 75, 77, 85, 86];
 const WORD = ['Go', 'Twijfel', 'No go'];
+const UNSURE = 4; // vanaf zoveel dagen vooruit is de verwachting onzeker
 
 // Schattingen
 const WET_CAP = 1.0;     // mm water dat een wegdek maximaal vasthoudt
@@ -179,11 +180,13 @@ function dayName(d) {
 function render() {
   if (!cfg.home) { setHero(null, 'Welkom'); $('#when').textContent = 'Stel eerst je woonplaats in'; return; }
   if (!data) return;
-  const offs = [0, 1, 2].filter(o => data[0].h.time.includes(`${dayKey(addDays(o))}T12:00`));
+  // altijd t/m de komende zondag, minimaal vandaag + 2 dagen
+  const last = Math.max(2, (7 - new Date().getDay()) % 7);
+  const offs = Array.from({length: last + 1}, (_, o) => o).filter(o => data[0].h.time.includes(`${dayKey(addDays(o))}T12:00`));
   if (sel == null || !offs.includes(sel)) sel = offs.includes(autoDay()) ? autoDay() : offs[0] ?? 0;
   const J = judgeDay(addDays(sel)), nm = dayName(J.d);
   setHero(J.lv, J.lv == null ? '?' : WORD[J.lv]);
-  $('#when').textContent = `${nm.full} · ${J.isWork ? 'werkdag' : 'vrije dag'}`;
+  $('#when').textContent = `${nm.full} · ${J.isWork ? 'werkdag' : 'vrije dag'}${sel >= UNSURE ? ' · onzeker' : ''}`;
   $('#slots').className = 'slots n' + J.slots.length;
   $('#slots').innerHTML = J.slots.map(s => `<div class="slot l${s.lv ?? 0}"><div class="k"><b>${esc(s.name)}</b> <span>${esc(s.label)}</span></div>
     <div class="v cond"><i></i>${s.lv == null ? '–' : WORD[s.lv]}</div><div class="r">${esc(s.why || 'Alles in orde')}</div></div>`).join('');
@@ -226,7 +229,7 @@ function renderDays(offs) {
   $('#days').innerHTML = offs.map(o => {
     const J = judgeDay(addDays(o)), nm = dayName(J.d);
     const tags = J.slots.map(s => `<span class="tag l${s.lv ?? 0}"><i></i>${esc(s.name)}</span>`).join('');
-    return `<li><button type="button" data-o="${o}" aria-current="${o === sel}"><span class="d">${esc(nm.base)}<small>${J.d.getDate()} ${MN[J.d.getMonth()]} · ${J.isWork ? 'werkdag' : 'vrij'}</small></span><span class="tags">${tags}</span></button></li>`;
+    return `<li><button type="button" data-o="${o}" aria-current="${o === sel}"><span class="d">${esc(nm.base)}<small>${J.d.getDate()} ${MN[J.d.getMonth()]} · ${J.isWork ? 'werkdag' : 'vrij'}${o >= UNSURE ? ' · onzeker' : ''}</small></span><span class="tags">${tags}</span></button></li>`;
   }).join('');
   $('#days').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { sel = +b.dataset.o; render(); window.scrollTo({top: 0, behavior: 'smooth'}); }));
 }
@@ -256,6 +259,7 @@ function renderRules() {
     `Mist: zicht onder ${cfg.vis} meter`,
     'Kou op zich telt niet mee',
     'Werkdag: go als heen én terug go zijn. Vrije dag: go als de ochtend, middag of avond go is',
+    'Vanaf 4 dagen vooruit is de verwachting onzeker: kijk die ochtend nog even opnieuw',
   ].map(t => `<li>${esc(t)}</li>`).join('');
 }
 
@@ -272,7 +276,7 @@ async function refresh(force) {
   if (!force && data && Date.now() - fetchedAt < 15 * 60e3) return;
   const locs = [cfg.home]; if (cfg.work) locs.push(cfg.work);
   const vars = 'temperature_2m,dew_point_2m,precipitation,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m,visibility,soil_temperature_0cm,et0_fao_evapotranspiration';
-  const u = `https://api.open-meteo.com/v1/forecast?latitude=${locs.map(l => l.lat).join(',')}&longitude=${locs.map(l => l.lon).join(',')}&hourly=${vars}&past_days=7&forecast_days=3&timezone=Europe%2FAmsterdam`;
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${locs.map(l => l.lat).join(',')}&longitude=${locs.map(l => l.lon).join(',')}&hourly=${vars}&past_days=7&forecast_days=8&timezone=Europe%2FAmsterdam`;
   $('#stamp').textContent = 'Bijwerken…';
   try {
     const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status);
