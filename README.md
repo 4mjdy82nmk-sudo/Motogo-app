@@ -1,20 +1,24 @@
 # Motogo
 
-Kan ik vandaag met de motor? Eén blik 's ochtends: **groen** (rijden), **oranje** (opletten) of **rood** (laat hem staan), voor je rit naar je werk en terug, of voor een ritje voor de lol.
+Kan ik vandaag met de motor? Eén blik 's ochtends: **Go**, **Twijfel** of **No go**.
+
+- **Werkdag:** oordeel over je rit heen en terug. Go als beide go zijn.
+- **Vrije dag:** oordeel over de ochtend en de middag. Go als één van beide go is.
+- Daaronder de komende dagen; tik erop om die dag te bekijken.
 
 ## Wanneer is het no go?
 
 | Voorwaarde | Regel |
 |---|---|
 | Vorst | Lucht of wegdek 0 °C of kouder |
-| Pekel | Het is de afgelopen 7 dagen rond het vriespunt geweest (≤ 1 °C) en er is daarna minder dan 8 mm regen gevallen |
+| Pekel | Gemeenten (zoals Rotterdam, Capelle en Krimpen a/d IJssel) strooien als het wegdek koud **én** vochtig is. Daarom: in de afgelopen 7 dagen een wegdek of lucht van ≤ 0,5 °C met regen, een natte weg of rijp (wegdek kouder dan het dauwpunt), en daarna minder dan 8 mm regen |
 | Regen | Regen tijdens de rit, of regenkans 50% of meer (25–50%: opletten) |
 | Nat wegdek | Geschatte waterfilm ≥ 0,25 mm (bijna droog is wel go) |
 | Wind | Windkracht 6 of meer (instelbaar), of windstoten vanaf 75 km/u |
 | Mist | Zicht onder 200 m (instelbaar) |
 | Kou | Geen probleem |
 
-**Nat wegdek** is een schatting: de app telt elk uur de gevallen regen op en trekt de verdamping eraf (op basis van de verdampingswaarde van de weerdienst, plus wind). **Pekel** is ook een schatting; met de knop "De weg is schoon" zet je de waarschuwing uit tot het weer gaat vriezen.
+**Nat wegdek** is een schatting: de app telt elk uur de gevallen regen op en trekt de verdamping eraf (op basis van de verdampingswaarde van de weerdienst, plus wind). **Pekel** is ook een schatting; met de knop "De weg is schoon" zet je de waarschuwing uit tot het volgende strooimoment.
 
 ## Gebruiken
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Motogo</title>
-<meta name="description" content="Kan ik vandaag met de motor? Eén blik op regen, vorst, pekel, nat wegdek, wind en mist voor je rit heen en terug.">
+<meta name="description" content="Kan ik vandaag met de motor? Go of no go voor heen en terug op werkdagen, en voor ochtend en middag op vrije dagen.">
 <meta name="theme-color" content="#15171a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -17,128 +17,153 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE  everyday, a quick yes/no before you put your boots on
-   IDEA   the telltale lights on a motorcycle dashboard: one big lamp that says go or no go
-   PICTURE the verdict as a full-bleed coloured field, then an hour strip like a rev-counter scale
-   COLOUR asphalt + go green / amber / stop red
-   TYPE   Barlow Condensed (road-sign lettering) + Inter
-   LAYOUT phone first: verdict field, two trip cards, hour strip, settings */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15171a);--ink:light-dark(#15171a,#f1f2f3);--mut:light-dark(#5d636b,#a3a9b1);--card:light-dark(#f2f3f4,#1f2226);--line:light-dark(#dfe2e5,#2c3035);--go:#1d9a55;--warn:#f0a00c;--stop:#d8322a}
+/* VOICE   everyday: one glance before you put your boots on
+   IDEA    a dashboard telltale: the whole screen top is the lamp, green / amber / red
+   PICTURE the verdict field with the day's two slots as panels inside it
+   COLOUR  asphalt ink on white, go #1d9a55, twijfel #f0a00c, no go #d8322a
+   TYPE    Barlow Condensed (road-sign lettering) for verdicts, Inter for the rest
+   LAYOUT  phone first: verdict field, slot details, hour strip, coming days, rules folded */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141618);--ink:light-dark(#141618,#eef0f2);--mut:light-dark(#60666e,#9aa1a9);--card:light-dark(#f3f4f5,#1e2124);--line:light-dark(#e1e4e7,#2b2f34);--go:#1d9a55;--mid:#f0a00c;--no:#d8322a}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
-.wrap{max-width:720px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left)) 40px max(16px,env(safe-area-inset-right))}
-h1,h2,.big{font-family:"Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:-.01em;line-height:1.05;margin:0}
-.verdict{color:#fff;background:#3a3f45;padding:calc(env(safe-area-inset-top) + 18px) 0 26px;transition:background .4s}
-.verdict.l0{background:var(--go)}.verdict.l1{background:var(--warn);color:#1a1300}.verdict.l2{background:var(--stop)}
-.top{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px}
-.top b{font-family:"Barlow Condensed",sans-serif;font-size:22px;letter-spacing:.01em}
-.iconbtn{background:rgba(0,0,0,.18);color:inherit;border:0;border-radius:22px;height:40px;padding:0 14px;font:500 15px Inter,sans-serif;cursor:pointer}
-.iconbtn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2b7fff;outline-offset:2px}
-.lamp{display:flex;align-items:center;gap:18px;margin-top:22px}
-.dot{flex:none;width:clamp(64px,18vw,92px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.75),rgba(255,255,255,.15) 45%,rgba(0,0,0,.12) 70%);box-shadow:0 0 0 6px rgba(0,0,0,.12),0 0 40px rgba(255,255,255,.35)}
-.big{font-size:clamp(44px,12vw,72px);font-weight:700}
-.sub{font-size:17px;margin-top:6px;font-weight:500}
-.seg{display:flex;gap:6px;margin-top:20px;flex-wrap:wrap}
-.seg button{border:0;border-radius:20px;height:38px;padding:0 14px;font:500 15px Inter,sans-serif;background:rgba(0,0,0,.16);color:inherit;cursor:pointer}
-.seg button[aria-pressed=true]{background:rgba(255,255,255,.92);color:#15171a}
-.trips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:18px}
-.card{background:var(--card);border-radius:16px;padding:16px}
-.card h2{font-size:28px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.pill{font:600 13px Inter,sans-serif;border-radius:12px;padding:3px 10px;color:#fff;white-space:nowrap}
-.p0{background:var(--go)}.p1{background:var(--warn);color:#1a1300}.p2{background:var(--stop)}
-.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:12px 0 0;font-size:15px}
-.facts dt{color:var(--mut);font-size:13px}.facts dd{margin:0;font-weight:600;white-space:nowrap}
-.why{list-style:none;padding:0;margin:12px 0 0;font-size:15px}
-.why li{display:flex;gap:8px;align-items:baseline;padding:3px 0}
-.why li::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--go);transform:translateY(1px)}
-.why li.l1::before{background:var(--warn)}.why li.l2::before{background:var(--stop)}
-.sec{margin-top:26px}
-.sec h2{font-size:26px;margin-bottom:8px}
-.strip{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
-.hr{flex:1 0 42px;text-align:center;font-size:13px;scroll-snap-align:start}
-.hr .bar{height:44px;border-radius:8px;margin:4px 0;display:flex;align-items:flex-end;justify-content:center;color:#fff;font-weight:600;padding-bottom:4px}
-.hr .bar.l0{background:var(--go)}.hr .bar.l1{background:var(--warn);color:#1a1300}.hr .bar.l2{background:var(--stop)}
-.hr.trip .t{font-weight:700;color:var(--ink)}
-.hr .t{color:var(--mut)}
-.hr.trip .bar{box-shadow:inset 0 0 0 3px var(--ink)}
-.note{color:var(--mut);font-size:14px;margin-top:8px}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
-.btn{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 15px Inter,sans-serif;padding:0 16px;cursor:pointer}
-.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #2b7fff;outline-offset:2px}
+.wrap{max-width:680px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.cond{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1;letter-spacing:-.01em}
+/* verdict field */
+.hero{background:#4a5057;color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 0 18px;transition:background .35s}
+.hero.l0{background:var(--go)}.hero.l1{background:var(--mid);color:#1c1400}.hero.l2{background:var(--no)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.bar .when{font-weight:600;font-size:16px}
+.gear{width:44px;height:44px;border:0;border-radius:50%;background:rgba(0,0,0,.14);display:grid;place-items:center}
+.gear svg{width:22px;height:22px}
+.word{font-size:clamp(76px,24vw,128px);font-weight:700;margin:14px 0 4px}
+.why1{font-size:18px;font-weight:500;min-height:27px}
+.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
+.slot{background:rgba(255,255,255,.94);color:#141618;border-radius:14px;padding:12px 14px;border:0;text-align:left;display:block;width:100%}
+.slot .k{font-size:14px;color:#60666e;font-weight:500}
+.slot .v{font-size:34px;font-weight:700;display:flex;align-items:center;gap:8px;margin-top:2px}
+.slot .v i{width:14px;height:14px;border-radius:50%;flex:none;background:var(--go)}
+.slot.l1 .v i{background:var(--mid)}.slot.l2 .v i{background:var(--no)}
+.slot .r{font-size:14px;margin-top:4px;color:#3b4047;min-height:21px}
+.stamp{font-size:13px;margin-top:12px;opacity:.85}
+/* body */
+main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+h2{font:700 26px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;margin:28px 0 10px}
 .msg{background:var(--card);border-radius:12px;padding:12px 14px;margin-top:16px;font-size:15px}
-dialog{border:0;border-radius:18px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--bg);color:var(--ink)}
+.det{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.det section{border-top:3px solid var(--go);padding-top:8px}
+.det section.l1{border-color:var(--mid)}.det section.l2{border-color:var(--no)}
+.det h3{margin:0;font-size:15px;font-weight:600}
+.det dl{margin:6px 0 0;font-size:15px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px}
+.det dt{color:var(--mut)}.det dd{margin:0;font-weight:500;text-align:right;white-space:nowrap}
+.det ul{list-style:none;padding:0;margin:8px 0 0;font-size:14px}
+.det li{padding:2px 0 2px 16px;position:relative}
+.det li::before{content:"";position:absolute;left:0;top:.55em;width:8px;height:8px;border-radius:50%;background:var(--go)}
+.det li.l1::before{background:var(--mid)}.det li.l2::before{background:var(--no)}
+.strip{display:flex;gap:3px;overflow-x:auto;padding-bottom:4px}
+.hr{flex:1 0 34px;text-align:center;font-size:13px}
+.hr .t{color:var(--mut)}
+.hr .c{height:34px;border-radius:6px;margin-top:4px;display:grid;place-items:center;font-weight:600;color:#fff;background:var(--go);font-size:13px}
+.hr .c.l1{background:var(--mid);color:#1c1400}.hr .c.l2{background:var(--no)}
+.hr.on .t{color:var(--ink);font-weight:700}
+.hr.on .c{box-shadow:inset 0 0 0 2px var(--bg),0 0 0 2px var(--ink)}
+.note{color:var(--mut);font-size:14px;margin:8px 0 0}
+.pekel{background:var(--card);border-radius:12px;padding:12px 14px;margin-top:16px;font-size:15px}
+.pekel p{margin:0 0 10px}
+.btn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-weight:500}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.days{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
+.days button{width:100%;border:0;background:none;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 2px;min-height:52px;text-align:left}
+.days button[aria-current=true]{font-weight:600}
+.days .d small{display:block;color:var(--mut);font-size:13px;font-weight:400}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}
+.tag i{width:12px;height:12px;border-radius:50%;background:var(--go)}
+.tag.l1 i{background:var(--mid)}.tag.l2 i{background:var(--no)}
+details{margin-top:28px;border-top:1px solid var(--line);padding-top:12px}
+summary{font-weight:600;min-height:44px;display:flex;align-items:center;cursor:pointer}
+details ul{padding-left:18px;margin:4px 0 0;font-size:15px}
+/* settings */
+dialog{border:0;border-radius:18px;padding:0;width:min(540px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 .dlg{padding:20px}
-.dlg h2{font-size:32px}
-fieldset{border:0;border-top:1px solid var(--line);margin:16px 0 0;padding:14px 0 0}
+.dlg h2{margin-top:0;font-size:32px}
+fieldset{border:0;border-top:1px solid var(--line);margin:16px 0 0;padding:12px 0 0}
 legend{font-weight:600;padding:0}
 label{display:block;font-size:14px;color:var(--mut);margin-top:10px}
 input,select{font:16px Inter,sans-serif;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);color:var(--ink);width:100%}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.days{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.days label{margin:0;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;color:var(--ink);cursor:pointer}
-.days input{position:absolute;opacity:0;width:1px;height:1px}
-.days label:has(input:checked){background:var(--ink);color:var(--bg)}
-.days label:has(input:focus-visible){outline:3px solid #2b7fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.cur{font-weight:600;font-size:15px;margin-top:4px}
+.wd{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.wd label{margin:0;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;color:var(--ink);cursor:pointer;position:relative}
+.wd input{position:absolute;opacity:0;width:1px;height:1px}
+.wd label:has(input:checked){background:var(--ink);color:var(--bg)}
+.wd label:has(input:focus-visible){outline:3px solid #2b7fff}
 .res{list-style:none;padding:0;margin:6px 0 0}
-.res button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 2px;font:15px Inter,sans-serif;color:var(--ink);cursor:pointer;min-height:44px}
-.cur{font-weight:600;color:var(--ink);font-size:15px;margin-top:4px}
-@media (prefers-reduced-motion:reduce){.verdict{transition:none}}
+.res button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 2px;min-height:44px;font-size:15px}
+@media(max-width:380px){.slot .v{font-size:28px}.det{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.hero{transition:none}}
 </style>
 </head>
 <body>
-<header class="verdict" id="verdict">
-  <div class="wrap" style="padding-bottom:0">
-    <div class="top"><b>Motogo</b><span id="stamp"></span><button class="iconbtn" id="openSet" type="button">Instellingen</button></div>
-    <div class="lamp"><div class="dot" aria-hidden="true"></div><div><h1 class="big" id="word">Even kijken…</h1><div class="sub" id="subline">Weer ophalen</div></div></div>
-    <div class="seg" role="group" aria-label="Dag"><button type="button" id="dToday">Vandaag</button><button type="button" id="dTom">Morgen</button></div>
-    <div class="seg" role="group" aria-label="Soort rit"><button type="button" id="mWork">Naar werk</button><button type="button" id="mFree">Ritje voor de lol</button></div>
+<header class="hero" id="hero">
+  <div class="wrap">
+    <div class="bar"><span class="when" id="when">Motogo</span>
+      <button class="gear" id="openSet" type="button" aria-label="Instellingen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+    <h1 class="word cond" id="word">…</h1>
+    <div class="why1" id="why1">Weer ophalen</div>
+    <div class="slots" id="slots"></div>
+    <div class="stamp" id="stamp"></div>
   </div>
 </header>
 <main class="wrap">
   <div id="msg"></div>
-  <div class="trips" id="trips"></div>
-  <section class="sec"><h2 id="stripTitle">Per uur</h2><div class="strip" id="strip"></div>
-    <p class="note">Omrand: de uren van je rit. Getal: temperatuur in °C.</p></section>
-  <section class="sec"><h2>Pekel</h2>
-    <p class="note" id="pekelNote" style="margin-top:0"></p>
-    <div class="row"><button class="btn" id="clean" type="button">De weg is schoon, pekel is weg</button><button class="btn" id="unclean" type="button" hidden>Pekelwaarschuwing weer aan</button></div></section>
-  <section class="sec"><h2>Hoe de app beslist</h2>
-    <ul class="why" id="rules"></ul>
-    <p class="note">Nat wegdek en pekel zijn schattingen op basis van gevallen regen, verdamping en temperatuur in de afgelopen dagen; wat er echt op de weg ligt kan de app niet zien. Weerdata: <a href="https://open-meteo.com/" style="color:inherit">Open-Meteo</a>.</p>
-    <div class="row"><button class="btn" id="refresh" type="button">Vernieuw</button></div>
-  </section>
+  <div id="pekel"></div>
+  <h2>Details</h2>
+  <div class="det" id="det"></div>
+  <h2 id="stripT">Per uur</h2>
+  <div class="strip" id="strip"></div>
+  <p class="note">Getal: temperatuur in °C. Omrand: jouw rijtijden.</p>
+  <h2>Komende dagen</h2>
+  <ul class="days" id="days"></ul>
+  <details><summary>Hoe beslist Motogo?</summary>
+    <ul id="rules"></ul>
+    <p class="note">Nat wegdek en pekel zijn schattingen: de app rekent met gevallen regen, verdamping, wegdektemperatuur en dauwpunt, maar kan niet zien wat er echt op de weg ligt. Weerdata: <a href="https://open-meteo.com/" style="color:inherit">Open-Meteo</a>.</p>
+    <div class="row" style="margin-top:12px"><button class="btn" id="refresh" type="button">Vernieuw nu</button></div>
+  </details>
 </main>
 
 <dialog id="set">
   <form class="dlg" id="setForm" method="dialog">
-    <h2>Instellingen</h2>
-    <p class="note" id="setIntro">Alles wordt alleen op deze telefoon bewaard.</p>
+    <h2 class="cond">Instellingen</h2>
+    <p class="note" id="setIntro"></p>
     <fieldset><legend>Thuis</legend>
-      <div class="cur" id="homeCur">Nog niet ingesteld</div>
-      <div class="row" style="margin-top:6px"><input id="homeQ" placeholder="Plaats, bijv. Amersfoort" autocomplete="off" style="flex:1 1 180px"><button class="btn" type="button" id="homeSearch">Zoek</button><button class="btn" type="button" id="homeGeo">Mijn locatie</button></div>
+      <div class="cur" id="homeCur"></div>
+      <div class="row"><input id="homeQ" placeholder="Plaats, bijv. Capelle aan den IJssel" autocomplete="off" style="flex:1 1 200px"><button class="btn" type="button" id="homeSearch">Zoek</button><button class="btn" type="button" id="homeGeo">Hier</button></div>
       <ul class="res" id="homeRes"></ul>
     </fieldset>
     <fieldset><legend>Werk</legend>
-      <div class="cur" id="workCur">Nog niet ingesteld</div>
-      <div class="row" style="margin-top:6px"><input id="workQ" placeholder="Plaats, bijv. Utrecht" autocomplete="off" style="flex:1 1 180px"><button class="btn" type="button" id="workSearch">Zoek</button></div>
+      <div class="cur" id="workCur"></div>
+      <div class="row"><input id="workQ" placeholder="Plaats, bijv. Rotterdam" autocomplete="off" style="flex:1 1 200px"><button class="btn" type="button" id="workSearch">Zoek</button></div>
       <ul class="res" id="workRes"></ul>
     </fieldset>
-    <fieldset><legend>Ritten naar je werk</legend>
+    <fieldset><legend>Werkdagen</legend>
+      <div class="wd" id="wd"></div>
       <div class="two"><div><label for="dep">Vertrek heen</label><input type="time" id="dep"></div><div><label for="ret">Vertrek terug</label><input type="time" id="ret"></div></div>
-      <label for="dur">Rijtijd (minuten)</label><input type="number" id="dur" min="5" max="240" step="5" inputmode="numeric">
-      <label>Werkdagen</label><div class="days" id="days"></div>
+      <label for="dur">Rijtijd in minuten</label><input type="number" id="dur" min="5" max="180" step="5" inputmode="numeric">
     </fieldset>
-    <fieldset><legend>Ritje voor de lol</legend>
-      <div class="two"><div><label for="f0">Vanaf</label><input type="time" id="f0"></div><div><label for="f1">Tot</label><input type="time" id="f1"></div></div>
+    <fieldset><legend>Vrije dagen</legend>
+      <div class="two"><div><label for="m0">Ochtend vanaf</label><input type="time" id="m0"></div><div><label for="m1">Middag vanaf</label><input type="time" id="m1"></div></div>
+      <label for="m2">Middag tot</label><input type="time" id="m2">
     </fieldset>
     <fieldset><legend>Grenzen</legend>
-      <label for="bft">Te harde wind vanaf windkracht</label>
-      <select id="bft"><option value="5">5 (vanaf 29 km/u)</option><option value="6">6 (vanaf 39 km/u)</option><option value="7">7 (vanaf 50 km/u)</option><option value="8">8 (vanaf 62 km/u)</option></select>
-      <label for="vis">Te dichte mist bij zicht onder (meter)</label>
-      <select id="vis"><option value="100">100 m</option><option value="200">200 m (KNMI: dichte mist)</option><option value="500">500 m</option></select>
+      <label for="bft">Te harde wind vanaf</label>
+      <select id="bft"><option value="5">windkracht 5 (29 km/u)</option><option value="6">windkracht 6 (39 km/u)</option><option value="7">windkracht 7 (50 km/u)</option><option value="8">windkracht 8 (62 km/u)</option></select>
+      <label for="vis">Te dichte mist bij zicht onder</label>
+      <select id="vis"><option value="100">100 meter</option><option value="200">200 meter (KNMI: dichte mist)</option><option value="500">500 meter</option></select>
     </fieldset>
     <div class="row" style="justify-content:flex-end;margin-top:20px"><button class="btn" value="cancel" id="setCancel">Annuleer</button><button class="btn pri" type="button" id="setSave">Bewaar</button></div>
   </form>
