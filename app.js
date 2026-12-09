@@ -32,13 +32,12 @@ const mins = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; 
 const fmt = (x, d = 0) => (x ?? 0).toLocaleString('nl-NL', {minimumFractionDigits: d, maximumFractionDigits: d});
 const bft = kmh => { let b = 0; BFT.forEach((v, i) => { if (kmh >= v) b = i; }); return b; };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-const lc = s => s ? s[0].toLowerCase() + s.slice(1) : s;
 
 // ---------- model ----------
 function prep(L) {
   const h = L.h, n = h.time.length;
-  L.wet = []; L.pekel = []; L.trig = [];
-  let W = 0, act = false, rain = 0, trig = '';
+  L.wet = []; L.pekel = []; L.trig = []; L.last = [];
+  let W = 0, act = false, rain = 0, trig = '', last = '';
   for (let i = 0; i < n; i++) {
     const p = h.precipitation[i] ?? 0, e = h.et0_fao_evapotranspiration[i] ?? 0, w = h.wind_speed_10m[i] ?? 0;
     const t = h.temperature_2m[i] ?? 10, s = h.soil_temperature_0cm[i] ?? t, dew = h.dew_point_2m?.[i];
@@ -49,44 +48,70 @@ function prep(L) {
     // strooimoment: koud wegdek én vocht (neerslag, natte weg of rijp: wegdek kouder dan dauwpunt)
     const cold = Math.min(t, s) <= SALT_TEMP;
     const moist = p >= 0.1 || W >= WET_VOCHT || (dew != null && s <= dew + 0.5) || SNOW_ICE.includes(h.weather_code[i]);
-    if (cold && moist) { act = true; rain = 0; trig = h.time[i]; }
+    if (cold && moist) { act = true; rain = 0; trig = last = h.time[i]; }
     else if (act) { rain += p; if (rain >= SALT_WASH) act = false; }
     L.pekel[i] = act && !(cfg.clean && trig <= cfg.clean);
     L.trig[i] = act ? trig : '';
+    L.last[i] = last;
   }
 }
 
+const shortDay = ts => { const d = new Date(ts.slice(0, 10) + 'T12:00'); return `${DN[d.getDay()]} ${d.getDate()} ${MN[d.getMonth()]}`; };
+const deg = x => `${fmt(x, Math.abs(x) < 5 ? 1 : 0)} °C`;
+
+// Elk uur krijgt per onderwerp een regel: lv (0 go, 1 twijfel, 2 no go), txt voor de lijst, sum voor het blokje bovenin.
+// sev bepaalt welk uur/welke plaats het zwaarst weegt als het niveau gelijk is.
 function evalHour(L, i) {
-  const h = L.h, r = [], add = (lv, txt, cat, sev = 0) => r.push({lv, txt, cat, sev});
+  const h = L.h, r = [], add = (cat, lv, txt, sum, sev = 0) => r.push({cat, lv, txt, sum: sum || txt, sev});
   const t = h.temperature_2m[i], s = h.soil_temperature_0cm[i] ?? t, p = h.precipitation[i] ?? 0;
   const pp = h.precipitation_probability[i] ?? 0, w = h.wind_speed_10m[i] ?? 0, g = h.wind_gusts_10m[i] ?? 0;
-  const v = h.visibility[i], c = h.weather_code[i] ?? 0, m = Math.min(t, s);
-  if (m <= 0) add(2, `Vorst (${fmt(m, 1)} °C)`, 'vorst', -m);
-  else if (m <= 2) add(1, `Bijna vorst (${fmt(m, 1)} °C)`, 'vorst', -m);
-  if (L.pekel[i]) add(2, 'Waarschijnlijk pekel', 'pekel');
-  if (SNOW_ICE.includes(c)) add(2, 'Sneeuw of ijzel', 'sneeuw');
-  if (c >= 95) add(2, 'Onweer', 'onweer');
-  if (p >= 0.1) add(2, 'Regen', 'regen', 100 + p);
-  else if (pp >= 50) add(2, `Regenkans ${pp}%`, 'regen', pp);
-  else if (pp >= 25) add(1, `Regenkans ${pp}%`, 'regen', pp);
-  if (p < 0.1) {
-    if (L.wet[i] >= WET_NAT) add(2, 'Wegdek nog nat', 'wegdek');
-    else if (L.wet[i] >= WET_VOCHT) add(0, 'Wegdek bijna droog', 'wegdek');
+  const v = h.visibility[i], c = h.weather_code[i] ?? 0, m = Math.min(t, s), b = bft(w);
+
+  if (p >= 0.1) add('regen', 2, `Regen (${pp}% kans)`, 'Regen', 1000 + p);
+  else if (pp >= 50) add('regen', 2, `${pp}% kans`, `Regenkans ${pp}%`, pp);
+  else if (pp >= 25) add('regen', 1, `${pp}% kans`, `Regenkans ${pp}%`, pp);
+  else add('regen', 0, `Droog (${pp}% kans)`, '', pp);
+
+  const W = L.wet[i];
+  if (W >= WET_NAT) add('wegdek', 2, 'Nat', 'Wegdek nat', 2);
+  else if (W >= WET_VOCHT) add('wegdek', 0, 'Bijna droog', '', 1);
+  else add('wegdek', 0, 'Droog', '', 0);
+
+  if (m <= 0) add('vorst', 2, `Ja, ${deg(m)}`, `Vorst (${deg(m)})`, -m);
+  else if (m <= 2) add('vorst', 1, `Bijna, ${deg(m)}`, `Bijna vorst (${deg(m)})`, -m);
+  else add('vorst', 0, `Nee, minimaal ${deg(m)}`, '', -m);
+
+  if (L.pekel[i]) add('pekel', 2, `Waarschijnlijk, gestrooid ${shortDay(L.trig[i])}`, 'Waarschijnlijk pekel', 9);
+  else if (L.trig[i]) add('pekel', 0, 'Nee, jij gaf aan dat de weg schoon is', '', 4);
+  else {
+    let lo = 99; for (let k = Math.max(0, i - 24); k <= i; k++) lo = Math.min(lo, h.temperature_2m[k] ?? 99, h.soil_temperature_0cm[k] ?? 99);
+    if (L.last[i] && L.last[i] >= h.time[Math.max(0, i - 7 * 24)]) add('pekel', 0, `Nee, gestrooid ${shortDay(L.last[i])} maar weggeregend`, '', 3);
+    else if (lo <= 2) add('pekel', 0, `Nee: wel koud geweest (${deg(lo)}), maar droog, dus niet gestrooid`, '', 2);
+    else add('pekel', 0, 'Nee, geen strooiweer', '', 0);
   }
-  const b = bft(w);
-  if (b >= cfg.bft || g >= 75) add(2, `Harde wind (kracht ${b})`, 'wind', b);
-  else if (b >= cfg.bft - 1) add(1, `Stevige wind (kracht ${b})`, 'wind', b);
-  if (v != null && v < cfg.vis) add(2, `Dichte mist (${fmt(v)} m zicht)`, 'mist', -v);
-  return {lv: Math.max(0, ...r.map(x => x.lv)), r};
+
+  const gust = g >= 50 ? `, stoten ${fmt(g)} km/u` : '';
+  if (b >= cfg.bft || g >= 75) add('wind', 2, `Kracht ${b}${gust}`, `Harde wind, kracht ${b}`, b * 1000 + g);
+  else if (b >= cfg.bft - 1) add('wind', 1, `Kracht ${b}${gust}`, `Stevige wind, kracht ${b}`, b * 1000 + g);
+  else add('wind', 0, `Kracht ${b}${gust}`, '', b * 1000 + g);
+
+  if (v != null && v < cfg.vis) add('mist', 2, `Dicht, ${fmt(v)} m zicht`, 'Dichte mist', -v);
+  else if (v != null && v < 1000) add('mist', 0, `Licht, ${fmt(v)} m zicht`, '', -v);
+  else add('mist', 0, 'Nee', '', -(v ?? 99999));
+
+  if (SNOW_ICE.includes(c)) add('sneeuw', 2, 'Sneeuw of ijzel', '', 1);
+  if (c >= 95) add('onweer', 2, 'Onweer', '', 1);
+  return {lv: Math.max(...r.map(x => x.lv)), r};
 }
+
+const CATS = [['regen', 'Regen'], ['wegdek', 'Wegdek'], ['vorst', 'Vorst'], ['pekel', 'Pekel'], ['wind', 'Wind'], ['mist', 'Mist'], ['sneeuw', 'Sneeuw'], ['onweer', 'Onweer']];
 
 const idx = (L, day, H) => L.h.time.indexOf(`${day}T${pad(H)}:00`);
 // hele uren die een tijdvak raken, bijv. 07:30–08:00 → [7]
 const hoursOf = (a, b) => { const o = []; for (let H = Math.floor(a / 60); H < Math.max(Math.ceil(b / 60), Math.floor(a / 60) + 1) && H < 24; H++) o.push(H); return o; };
 
 function evalSpan(locs, day, hours) {
-  const seen = new Map(); let lv = 0, n = 0, pekel = false;
-  const f = {tmin: 99, pp: 0, b: 0, wet: 0};
+  const seen = new Map(); let lv = 0, n = 0;
   const per = hours.map(H => {
     let hl = 0, ok = false;
     for (const L of locs) {
@@ -94,14 +119,12 @@ function evalSpan(locs, day, hours) {
       const e = evalHour(L, i); hl = Math.max(hl, e.lv);
       // per onderwerp alleen het ergste geval over alle uren en plaatsen
       for (const x of e.r) { const o = seen.get(x.cat); if (!o || x.lv > o.lv || (x.lv === o.lv && x.sev > o.sev)) seen.set(x.cat, x); }
-      const h = L.h; pekel = pekel || L.pekel[i];
-      f.tmin = Math.min(f.tmin, h.temperature_2m[i]); f.pp = Math.max(f.pp, h.precipitation_probability[i] ?? 0);
-      f.b = Math.max(f.b, bft(h.wind_speed_10m[i] ?? 0)); f.wet = Math.max(f.wet, L.wet[i]);
     }
     lv = Math.max(lv, hl); return ok ? hl : null;
   });
-  const reasons = [...seen.values()].sort((a, b) => b.lv - a.lv);
-  return {lv, reasons, f, n, per, pekel};
+  const rows = CATS.filter(([k]) => seen.has(k)).map(([k, name]) => ({...seen.get(k), name}));
+  const worst = rows.filter(x => x.lv === lv && lv > 0);
+  return {lv, rows, worst, n, per};
 }
 
 // tijdvakken van een dag: werkdag = heen + terug, vrije dag = ochtend + middag
@@ -130,25 +153,13 @@ function judgeDay(d) {
       const all = best.length === s.hrs.length;
       s.lv = all ? 0 : best.length * 2 >= s.hrs.length ? 1 : 2;
       s.best = best;
-      s.why = all ? '' : s.lv === 1 ? `Goed van ${best[0]} tot ${best[best.length - 1] + 1} uur` : s.e.reasons[0]?.txt;
-    } else { s.lv = s.e.lv; s.why = s.lv ? s.e.reasons[0]?.txt : ''; }
+      s.why = all ? '' : s.lv === 1 ? `Goed van ${best[0]} tot ${best[best.length - 1] + 1} uur` : s.e.worst[0]?.sum;
+    } else { s.lv = s.e.lv; s.why = s.e.worst.map(x => x.sum).slice(0, 2).join(', '); }
     if (!s.e.n) { s.lv = null; s.why = 'Geen weerdata'; }
   }
   const lvs = slots.map(s => s.lv).filter(x => x != null);
   const lv = !lvs.length ? null : isWork ? Math.max(...lvs) : Math.min(...lvs);
-  let why;
-  if (isWork) {
-    const bad = slots.filter(s => s.lv === lv && lv > 0);
-    why = lv === 0 ? 'Heen en terug in orde' : bad.length === 2 && bad[0].why === bad[1].why ? `${bad[0].why}, heen en terug` :
-      bad.map(s => `${s.name}: ${lc(s.why)}`).join(' · ');
-  } else {
-    const [o, m] = slots, part = s => `${s.name.toLowerCase()}: ${lc(s.why)}`;
-    why = o.lv === 0 && m.lv === 0 ? 'Ochtend en middag allebei goed' :
-      o.lv === lv ? `Ochtend ${lv === 0 ? 'goed' : lc(WORD[lv])}` + (lv === 0 ? ` · ${part(m)}` : o.why ? ` · ${lc(o.why)}` : '') :
-      `Middag ${lv === 0 ? 'goed' : lc(WORD[lv])}` + (lv === 0 ? ` · ${part(o)}` : m.why ? ` · ${lc(m.why)}` : '');
-    if (lv === 2) why = o.why === m.why ? o.why : `${part(o)} · ${part(m)}`;
-  }
-  return {d, day, isWork, slots, lv, why};
+  return {d, day, isWork, slots, lv};
 }
 
 // welke dag tonen: vandaag, tot de laatste rit of het laatste dagdeel voorbij is
@@ -166,12 +177,12 @@ function dayName(d) {
 }
 
 function render() {
-  if (!cfg.home) { setHero(null, 'Welkom', 'Stel eerst je woonplaats in'); return; }
+  if (!cfg.home) { setHero(null, 'Welkom'); $('#when').textContent = 'Stel eerst je woonplaats in'; return; }
   if (!data) return;
   const offs = [0, 1, 2].filter(o => data[0].h.time.includes(`${dayKey(addDays(o))}T12:00`));
   if (sel == null || !offs.includes(sel)) sel = offs.includes(autoDay()) ? autoDay() : offs[0] ?? 0;
   const J = judgeDay(addDays(sel)), nm = dayName(J.d);
-  setHero(J.lv, J.lv == null ? '?' : WORD[J.lv], J.why || '');
+  setHero(J.lv, J.lv == null ? '?' : WORD[J.lv]);
   $('#when').textContent = `${nm.full} · ${J.isWork ? 'werkdag' : 'vrije dag'}`;
   $('#slots').innerHTML = J.slots.map(s => `<div class="slot l${s.lv ?? 0}"><div class="k">${esc(s.name)} ${esc(s.label)}</div>
     <div class="v cond"><i></i>${s.lv == null ? '–' : WORD[s.lv]}</div><div class="r">${esc(s.why || 'Alles in orde')}</div></div>`).join('');
@@ -182,9 +193,9 @@ function render() {
   renderRules();
 }
 
-function setHero(lv, word, why) {
+function setHero(lv, word) {
   $('#hero').className = 'hero' + (lv == null ? '' : ' l' + lv);
-  $('#word').textContent = word; $('#why1').textContent = why;
+  $('#word').textContent = word;
   const m = document.querySelector('meta[name=theme-color]');
   const col = lv == null ? '#4a5057' : ['#1d9a55', '#f0a00c', '#d8322a'][lv];
   if (m) m.content = col;
@@ -192,11 +203,9 @@ function setHero(lv, word, why) {
 }
 
 function detail(s) {
-  const f = s.e.f, wet = f.wet >= WET_NAT ? 'nat' : f.wet >= WET_VOCHT ? 'bijna droog' : 'droog';
-  const li = s.e.reasons.length ? s.e.reasons.map(x => `<li class="l${x.lv}">${esc(x.txt)}</li>`).join('') : '<li>Droog, geen vorst, weinig wind</li>';
+  const rows = s.e.rows.map(x => `<li class="l${x.lv}"><span>${esc(x.name)}</span><b>${esc(x.txt)}</b></li>`).join('');
   return `<section class="l${s.lv ?? 0}"><h3>${esc(s.name)} ${esc(s.label)}</h3><div class="note" style="margin:0">${esc(s.route)}</div>
-    ${s.e.n ? `<dl><dt>Temperatuur</dt><dd>${fmt(f.tmin)} °C</dd><dt>Regenkans</dt><dd>${fmt(f.pp)}%</dd><dt>Wind</dt><dd>kracht ${f.b}</dd><dt>Wegdek</dt><dd>${wet}</dd></dl>
-    <ul>${li}</ul>` : ''}</section>`;
+    ${s.e.n ? `<ul>${rows}</ul>` : '<p class="note">Geen weerdata voor deze uren.</p>'}</section>`;
 }
 
 function renderStrip(J, base) {
