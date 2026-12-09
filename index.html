@@ -35,6 +35,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 /* verdict field */
 .hero{background:#4a5057;color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 0 18px;transition:background .35s}
 .hero.l0{background:var(--go)}.hero.l1{background:var(--mid);color:#1c1400}.hero.l2{background:var(--no)}
+/* vaste balk achter klok en batterij, zodat er bij scrollen geen tekst onder doorschuift */
+.sbar{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--hc,#4a5057);z-index:10;transition:background .35s}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
 .bar .when{font-weight:600;font-size:16px}
 .gear{width:44px;height:44px;border:0;border-radius:50%;background:rgba(0,0,0,.14);display:grid;place-items:center}
@@ -109,6 +111,7 @@ input,select{font:16px Inter,sans-serif;height:44px;border:1px solid var(--line)
 </style>
 </head>
 <body>
+<div class="sbar" aria-hidden="true"></div>
 <header class="hero" id="hero">
   <div class="wrap">
     <div class="bar"><span class="when" id="when">Motogo</span>

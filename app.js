@@ -57,26 +57,26 @@ function prep(L) {
 }
 
 function evalHour(L, i) {
-  const h = L.h, r = [], add = (lv, txt) => r.push({lv, txt});
+  const h = L.h, r = [], add = (lv, txt, cat, sev = 0) => r.push({lv, txt, cat, sev});
   const t = h.temperature_2m[i], s = h.soil_temperature_0cm[i] ?? t, p = h.precipitation[i] ?? 0;
   const pp = h.precipitation_probability[i] ?? 0, w = h.wind_speed_10m[i] ?? 0, g = h.wind_gusts_10m[i] ?? 0;
   const v = h.visibility[i], c = h.weather_code[i] ?? 0, m = Math.min(t, s);
-  if (m <= 0) add(2, `Vorst (${fmt(m, 1)} °C)`);
-  else if (m <= 2) add(1, `Bijna vorst (${fmt(m, 1)} °C)`);
-  if (L.pekel[i]) add(2, 'Waarschijnlijk pekel');
-  if (SNOW_ICE.includes(c)) add(2, 'Sneeuw of ijzel');
-  if (c >= 95) add(2, 'Onweer');
-  if (p >= 0.1) add(2, 'Regen');
-  else if (pp >= 50) add(2, `Regenkans ${pp}%`);
-  else if (pp >= 25) add(1, `Regenkans ${pp}%`);
+  if (m <= 0) add(2, `Vorst (${fmt(m, 1)} °C)`, 'vorst', -m);
+  else if (m <= 2) add(1, `Bijna vorst (${fmt(m, 1)} °C)`, 'vorst', -m);
+  if (L.pekel[i]) add(2, 'Waarschijnlijk pekel', 'pekel');
+  if (SNOW_ICE.includes(c)) add(2, 'Sneeuw of ijzel', 'sneeuw');
+  if (c >= 95) add(2, 'Onweer', 'onweer');
+  if (p >= 0.1) add(2, 'Regen', 'regen', 100 + p);
+  else if (pp >= 50) add(2, `Regenkans ${pp}%`, 'regen', pp);
+  else if (pp >= 25) add(1, `Regenkans ${pp}%`, 'regen', pp);
   if (p < 0.1) {
-    if (L.wet[i] >= WET_NAT) add(2, 'Wegdek nog nat');
-    else if (L.wet[i] >= WET_VOCHT) add(0, 'Wegdek bijna droog');
+    if (L.wet[i] >= WET_NAT) add(2, 'Wegdek nog nat', 'wegdek');
+    else if (L.wet[i] >= WET_VOCHT) add(0, 'Wegdek bijna droog', 'wegdek');
   }
   const b = bft(w);
-  if (b >= cfg.bft || g >= 75) add(2, `Harde wind (kracht ${b})`);
-  else if (b >= cfg.bft - 1) add(1, `Stevige wind (kracht ${b})`);
-  if (v != null && v < cfg.vis) add(2, `Dichte mist (${fmt(v)} m zicht)`);
+  if (b >= cfg.bft || g >= 75) add(2, `Harde wind (kracht ${b})`, 'wind', b);
+  else if (b >= cfg.bft - 1) add(1, `Stevige wind (kracht ${b})`, 'wind', b);
+  if (v != null && v < cfg.vis) add(2, `Dichte mist (${fmt(v)} m zicht)`, 'mist', -v);
   return {lv: Math.max(0, ...r.map(x => x.lv)), r};
 }
 
@@ -92,14 +92,15 @@ function evalSpan(locs, day, hours) {
     for (const L of locs) {
       const i = idx(L, day, H); if (i < 0) continue; ok = true; n++;
       const e = evalHour(L, i); hl = Math.max(hl, e.lv);
-      for (const x of e.r) if (!seen.has(x.txt) || seen.get(x.txt) < x.lv) seen.set(x.txt, x.lv);
+      // per onderwerp alleen het ergste geval over alle uren en plaatsen
+      for (const x of e.r) { const o = seen.get(x.cat); if (!o || x.lv > o.lv || (x.lv === o.lv && x.sev > o.sev)) seen.set(x.cat, x); }
       const h = L.h; pekel = pekel || L.pekel[i];
       f.tmin = Math.min(f.tmin, h.temperature_2m[i]); f.pp = Math.max(f.pp, h.precipitation_probability[i] ?? 0);
       f.b = Math.max(f.b, bft(h.wind_speed_10m[i] ?? 0)); f.wet = Math.max(f.wet, L.wet[i]);
     }
     lv = Math.max(lv, hl); return ok ? hl : null;
   });
-  const reasons = [...seen].map(([txt, l]) => ({txt, lv: l})).sort((a, b) => b.lv - a.lv);
+  const reasons = [...seen.values()].sort((a, b) => b.lv - a.lv);
   return {lv, reasons, f, n, per, pekel};
 }
 
@@ -185,7 +186,9 @@ function setHero(lv, word, why) {
   $('#hero').className = 'hero' + (lv == null ? '' : ' l' + lv);
   $('#word').textContent = word; $('#why1').textContent = why;
   const m = document.querySelector('meta[name=theme-color]');
-  if (m) m.content = lv == null ? '#4a5057' : ['#1d9a55', '#f0a00c', '#d8322a'][lv];
+  const col = lv == null ? '#4a5057' : ['#1d9a55', '#f0a00c', '#d8322a'][lv];
+  if (m) m.content = col;
+  document.documentElement.style.setProperty('--hc', col);
 }
 
 function detail(s) {
