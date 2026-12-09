@@ -11,7 +11,7 @@ const DN = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 
 const MN = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 const BFT = [0, 1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118]; // ondergrens km/u per windkracht
 const SNOW_ICE = [56, 57, 66, 67, 71, 73, 75, 77, 85, 86];
-const WORD = ['Go', 'Twijfel', 'No go'];
+const WORD = ['Go!', 'Twijfel', 'No go'];
 const UNSURE = 4; // vanaf zoveel dagen vooruit is de verwachting onzeker
 
 // Schattingen
