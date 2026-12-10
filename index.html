@@ -101,7 +101,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 dialog form{display:flex;flex-direction:column;height:100%}
 .dh{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;border-bottom:1px solid var(--line);background:var(--sbg)}
 .dh h2{margin:0;font:600 17px Inter,sans-serif}
-.lnk{border:0;background:none;color:#1f6feb;min-height:44px;padding:0 10px;font-size:17px;justify-self:start}
+.lnk{border:0;background:none;color:light-dark(#1f6feb,#4c9aff);min-height:44px;padding:0 10px;font-size:17px;justify-self:start}
 .lnk.b{font-weight:600;justify-self:end}
 .dbody{overflow-y:auto;padding:4px 16px calc(32px + env(safe-area-inset-bottom));flex:1}
 .gh{font:600 13px Inter,sans-serif;color:var(--mut);margin:22px 4px 6px}
@@ -113,16 +113,16 @@ dialog form{display:flex;flex-direction:column;height:100%}
 .fld>span{display:block;margin-bottom:8px}
 .hint{color:var(--mut);font-size:13px;margin:6px 4px 0}
 .hint.err{color:var(--no);font-weight:600}
-input{font:16px Inter,sans-serif;height:40px;border:1px solid var(--line);border-radius:9px;padding:0 10px;background:var(--card);color:var(--ink);width:100%}
+input{font:16px Inter,sans-serif;height:40px;border:1px solid var(--line);border-radius:9px;padding:0 10px;background:light-dark(#f3f4f5,#2a2e33);color:var(--ink);width:100%}
 input[type=time]{width:auto;min-width:92px;text-align:center;padding:0 8px}
 .wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .wd label{height:40px;display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;cursor:pointer;position:relative;font-size:15px}
 .wd input{position:absolute;opacity:0;width:1px;height:1px}
 .wd label:has(input:checked){background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .wd label:has(input:focus-visible){outline:3px solid #2b7fff}
-.sg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--card);border-radius:9px;padding:3px;gap:3px}
+.sg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:light-dark(#eceef1,#2a2e33);border-radius:9px;padding:3px;gap:3px}
 .sg button{border:0;background:none;border-radius:7px;min-height:38px;font-size:15px;padding:0 4px}
-.sg button[aria-pressed=true]{background:var(--grp);box-shadow:0 1px 3px rgba(0,0,0,.18);font-weight:600}
+.sg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
 .place{padding:10px 0;position:relative}
 .place .lab{font-size:13px;color:var(--mut)}
 .chip{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px}
@@ -133,7 +133,7 @@ input[type=time]{width:auto;min-width:92px;text-align:center;padding:0 8px}
 .sug button{width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 2px;min-height:44px;font-size:15px}
 .sug small{color:var(--mut)}
 .sug .note{padding:8px 2px;margin:0}
-.geo{border:0;background:none;color:#1f6feb;font-size:15px;min-height:40px;padding:0;margin-top:4px}
+.geo{border:0;background:none;color:light-dark(#1f6feb,#4c9aff);font-size:15px;min-height:40px;padding:0;margin-top:4px}
 @media(max-width:600px){dialog{width:100vw;height:100dvh;border-radius:0}}
 @media(max-width:600px){.det{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:380px){.slot .v{font-size:28px}}
@@ -197,6 +197,6 @@ input[type=time]{width:auto;min-width:92px;text-align:center;padding:0 8px}
     </div>
   </form>
 </dialog>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
