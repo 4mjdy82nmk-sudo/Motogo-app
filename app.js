@@ -13,6 +13,7 @@ const BFT = [0, 1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118]; // ondergrens k
 const SNOW_ICE = [56, 57, 66, 67, 71, 73, 75, 77, 85, 86];
 const WORD = ['Go!', 'Twijfel', 'No go'];
 const UNSURE = 4; // vanaf zoveel dagen vooruit is de verwachting onzeker
+const DAYS_AHEAD = 7; // zoveel dagen in de lijst Komende dagen
 
 // Schattingen
 const WET_CAP = 1.0;     // mm water dat een wegdek maximaal vasthoudt
@@ -180,9 +181,8 @@ function dayName(d) {
 function render() {
   if (!cfg.home) { setHero(null, 'Welkom'); $('#when').textContent = 'Stel eerst je woonplaats in'; return; }
   if (!data) return;
-  // altijd t/m de komende zondag, minimaal vandaag + 2 dagen
-  const last = Math.max(2, (7 - new Date().getDay()) % 7);
-  const offs = Array.from({length: last + 1}, (_, o) => o).filter(o => data[0].h.time.includes(`${dayKey(addDays(o))}T12:00`));
+  // altijd een week vooruit: vandaag + 6 dagen
+  const offs = Array.from({length: DAYS_AHEAD}, (_, o) => o).filter(o => data[0].h.time.includes(`${dayKey(addDays(o))}T12:00`));
   if (sel == null || !offs.includes(sel)) sel = offs.includes(autoDay()) ? autoDay() : offs[0] ?? 0;
   const J = judgeDay(addDays(sel)), nm = dayName(J.d);
   setHero(J.lv, J.lv == null ? '?' : WORD[J.lv]);

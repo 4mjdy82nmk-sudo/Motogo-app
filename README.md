@@ -4,7 +4,7 @@ Kan ik vandaag met de motor? Eén blik 's ochtends: **Go**, **Twijfel** of **No 
 
 - **Werkdag:** oordeel over je rit heen en terug. Go als beide go zijn.
 - **Vrije dag:** oordeel over de ochtend en de middag. Go als één van beide go is.
-- Daaronder de komende dagen; tik erop om die dag te bekijken.
+- Daaronder de komende 7 dagen; tik erop om die dag te bekijken. Vanaf 4 dagen vooruit staat er "onzeker" bij.
 
 ## Wanneer is het no go?
 
