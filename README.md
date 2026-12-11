@@ -27,3 +27,7 @@ Kan ik vandaag met de motor? Eén blik 's ochtends: **Go**, **Twijfel** of **No 
 3. Vul bij Instellingen je woon- en werkplaats en je tijden in. Dit wordt alleen op je eigen telefoon bewaard.
 
 Weerdata: [Open-Meteo](https://open-meteo.com/) (gratis, geen account nodig).
+
+## Online zetten
+
+Cloudflare Workers is gekoppeld aan deze repository (branch `claude/motogo-app`). Elke nieuwe versie die hier binnenkomt, zet Cloudflare automatisch online. De instellingen staan in `wrangler.jsonc`.
