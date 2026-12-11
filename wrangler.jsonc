@@ -1,0 +1,8 @@
+// Instructies voor Cloudflare Workers: toon de bestanden in deze map als website.
+{
+  "name": "motogo-app",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "."
+  }
+}

@@ -1,0 +1,6 @@
+# Deze bestanden horen niet op de website
+.git/
+.wrangler/
+.assetsignore
+wrangler.jsonc
+README.md
