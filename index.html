@@ -90,6 +90,13 @@ select{background:var(--soft);border-radius:10px;padding:0 10px;height:40px;font
 .cheer.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 @keyframes up{to{transform:translate(-50%,-60px);opacity:0}}
 @media(max-height:700px){.tip{display:none}}
+#sad{opacity:0;transition:opacity .3s;pointer-events:none}#clk.cry #sad{opacity:1}
+.tear{opacity:0}#clk.cry .tear{animation:tear 1.1s ease-in infinite}
+@keyframes tear{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translateY(120px) scale(1.15);opacity:0}}
+#clk.cry #mouth{animation:sob .5s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes sob{50%{transform:scaleY(.8) translateY(3px)}}
+.cw.shake{animation:cshake .5s}
+@keyframes cshake{20%{transform:translateX(-8px) rotate(-2deg)}40%{transform:translateX(8px) rotate(2deg)}60%{transform:translateX(-5px)}80%{transform:translateX(4px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -125,6 +132,7 @@ select{background:var(--soft);border-radius:10px;padding:0 10px;height:40px;font
         <g class="hand" id="hh"><path d="M-7.5,14 L-6.5,-62 Q0,-84 6.5,-62 L7.5,14 Z" fill="#10232a"/></g>
         <g class="hand" id="mh"><path d="M-4.5,16 L-4,-124 Q0,-146 4,-124 L4.5,16 Z" fill="#ff7a3d"/></g>
       </g>
+      <g id="sad"><circle cx="-62" cy="-8" r="13" fill="#ff8fa3" opacity=".35"/><circle cx="62" cy="-8" r="13" fill="#ff8fa3" opacity=".35"/><path d="M-60-60-24-72M60-60 24-72" stroke="#10232a" stroke-width="6" stroke-linecap="round"/><path d="M-56-38q18 12 34 0M56-38q-18 12-34 0" stroke="#10232a" stroke-width="6" fill="none" stroke-linecap="round"/><path class="tear" style="animation-delay:0s" d="M-44 -36q-9 13-9 19a9 9 0 0 0 18 0q0-6-9-19Z" fill="#4fb6e8"/><path class="tear" style="animation-delay:0.37s" d="M-44 -36q-9 13-9 19a9 9 0 0 0 18 0q0-6-9-19Z" fill="#4fb6e8"/><path class="tear" style="animation-delay:0.74s" d="M-44 -36q-9 13-9 19a9 9 0 0 0 18 0q0-6-9-19Z" fill="#4fb6e8"/><path class="tear" style="animation-delay:0.18s" d="M44 -36q-9 13-9 19a9 9 0 0 0 18 0q0-6-9-19Z" fill="#4fb6e8"/><path class="tear" style="animation-delay:0.55s" d="M44 -36q-9 13-9 19a9 9 0 0 0 18 0q0-6-9-19Z" fill="#4fb6e8"/><path class="tear" style="animation-delay:0.92s" d="M44 -36q-9 13-9 19a9 9 0 0 0 18 0q0-6-9-19Z" fill="#4fb6e8"/><path id="mouth" d="M-32 66q32-34 64 0q-32-12-64 0Z" fill="#10232a" stroke="#10232a" stroke-width="5" stroke-linejoin="round"/></g>
       <circle r="10" fill="#10232a"/><circle r="4" fill="#ff7a3d"/>
     </svg>
   </div>
@@ -323,7 +331,7 @@ function opts(t){
  return shuf(o);
 }
 function newRound(){
- clearTimeout(auto);
+ clearTimeout(auto);cry(false);
  R={tries:0,done:false,wrong:[]};
  const M=S.mode;
  if(M=='zet'){const[s,hs]=pick(STORY);R.target=randT(hs);R.story=s.replace('%s',words(R.target));T=near(0);R.say='Zet de klok op '+words(R.target)+'. '+R.story}
@@ -402,7 +410,7 @@ function render(){
  P.innerHTML=b;
 }
 function win(){
- R.done=true;const star=R.tries==0;
+ cry(false);R.done=true;const star=R.tries==0;
  if(star){S.stars++;S.streak++}
  let msg=pick(['Goed!','Precies!','Klopt!','Sterk!'])+(S.mode=='zet'||S.mode=='later'?' Het is '+words(R.target)+'.':'');
  if(star&&S.streak%5==0&&S.level<3){S.level++;msg=`${S.streak} op rij! Nu: ${LV[S.level].toLowerCase()}.`}
@@ -410,7 +418,14 @@ function win(){
  save();render();reward(R.target,star);
  const r=R;setTimeout(()=>{if(R===r)party(msg+(star?'<small>+1 ster</small>':''),()=>{if(R===r)newRound()})},700);
 }
-function miss(msg){R.tries++;S.streak=0;R.fb=['no',msg];save();tone([220,180],.12);render()}
+let cryT;
+function sob(){if(!S.sound)return;try{ac=ac||new AudioContext();[0,.38,.76].forEach((d,i)=>{const o=ac.createOscillator(),l=ac.createOscillator(),lg=ac.createGain(),g=ac.createGain(),t0=ac.currentTime+d,f0=[520,470,400][i];o.type='sine';o.frequency.setValueAtTime(f0,t0);o.frequency.exponentialRampToValueAtTime(f0*.6,t0+.32);l.frequency.value=9;lg.gain.value=18;l.connect(lg).connect(o.frequency);g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(.22,t0+.04);g.gain.exponentialRampToValueAtTime(.0001,t0+.34);o.connect(g).connect(ac.destination);o.start(t0);l.start(t0);o.stop(t0+.36);l.stop(t0+.36)})}catch(e){}}
+function cry(on){
+ clearTimeout(cryT);clk.classList.remove('cry');$('#cw').classList.remove('shake');
+ if(!on)return;void clk.getBBox();clk.classList.add('cry');$('#cw').classList.add('shake');sob();
+ cryT=setTimeout(()=>{clk.classList.remove('cry');$('#cw').classList.remove('shake')},2800);
+}
+function miss(msg){R.tries++;S.streak=0;R.fb=['no',msg];save();render();cry(true)}
 function check(){
  if(mod(T,720)==R.target)return win();
  const m=mod(T,60),tm=mod(R.target,60),th=Math.floor(R.target/60);
