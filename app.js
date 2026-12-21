@@ -164,11 +164,12 @@ function judgeDay(d) {
   return {d, day, isWork, slots, lv};
 }
 
-// welke dag tonen: vandaag, tot de laatste rit of het laatste dagdeel voorbij is
+// welke dag tonen: vandaag, maar vanaf 16:00 (of als de dag al voorbij is) morgen
+const TOMORROW_FROM = 16 * 60;
 function autoDay() {
   const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
   const {slots} = slotsFor(addDays(0));
-  return nowM > slots[slots.length - 1].end ? 1 : 0;
+  return nowM >= TOMORROW_FROM || nowM > slots[slots.length - 1].end ? 1 : 0;
 }
 
 // ---------- weergave ----------
@@ -179,14 +180,17 @@ function dayName(d) {
 }
 
 function render() {
-  if (!cfg.home) { setHero(null, 'Welkom'); $('#when').textContent = 'Stel eerst je woonplaats in'; return; }
+  if (!cfg.home) { setHero(null, 'Welkom'); $('#day').textContent = ''; $('#when').textContent = 'Stel eerst je woonplaats in'; return; }
   if (!data) return;
   // altijd een week vooruit: vandaag + 6 dagen
   const offs = Array.from({length: DAYS_AHEAD}, (_, o) => o).filter(o => data[0].h.time.includes(`${dayKey(addDays(o))}T12:00`));
   if (sel == null || !offs.includes(sel)) sel = offs.includes(autoDay()) ? autoDay() : offs[0] ?? 0;
   const J = judgeDay(addDays(sel)), nm = dayName(J.d);
   setHero(J.lv, J.lv == null ? '?' : WORD[J.lv]);
-  $('#when').textContent = `${nm.full} · ${J.isWork ? 'werkdag' : 'vrije dag'}${sel >= UNSURE ? ' · onzeker' : ''}`;
+  // groot en duidelijk: voor welke dag geldt het oordeel
+  $('#day').textContent = nm.base;
+  const wd = sel <= 1 ? DN[J.d.getDay()] + ' ' : '';
+  $('#when').textContent = `${wd}${J.d.getDate()} ${MN[J.d.getMonth()]} · ${J.isWork ? 'werkdag' : 'vrije dag'}${sel >= UNSURE ? ' · onzeker' : ''}`;
   $('#slots').className = 'slots n' + J.slots.length;
   $('#slots').innerHTML = J.slots.map(s => `<div class="slot l${s.lv ?? 0}"><div class="k"><b>${esc(s.name)}</b> <span>${esc(s.label)}</span></div>
     <div class="v cond"><i></i>${s.lv == null ? '–' : WORD[s.lv]}</div><div class="r">${esc(s.why || 'Alles in orde')}</div></div>`).join('');

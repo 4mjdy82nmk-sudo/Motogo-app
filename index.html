@@ -41,7 +41,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .bar .when{font-weight:600;font-size:16px}
 .gear{width:44px;height:44px;border:0;border-radius:50%;background:rgba(0,0,0,.14);display:grid;place-items:center}
 .gear svg{width:22px;height:22px}
-.word{font-size:clamp(76px,24vw,128px);font-weight:700;margin:14px 0 0}
+.day{font-size:clamp(34px,10vw,48px);font-weight:700;line-height:1;margin:14px 0 0;letter-spacing:.01em}
+.word{font-size:clamp(76px,24vw,128px);font-weight:700;margin:0}
 .slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
 .slots.n3{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .slots.n3 .slot{padding:10px}
@@ -146,6 +147,7 @@ input[type=time]{width:auto;min-width:92px;text-align:center;padding:0 8px}
   <div class="wrap">
     <div class="bar"><span class="when" id="when">Motogo</span>
       <button class="gear" id="openSet" type="button" aria-label="Instellingen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+    <div class="day cond" id="day"></div>
     <h1 class="word cond" id="word">…</h1>
     <div class="slots" id="slots"></div>
     <div class="stamp" id="stamp"></div>
@@ -197,6 +199,6 @@ input[type=time]{width:auto;min-width:92px;text-align:center;padding:0 8px}
     </div>
   </form>
 </dialog>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
