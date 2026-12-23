@@ -11,13 +11,14 @@ const DN = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 
 const MN = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 const BFT = [0, 1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118]; // ondergrens km/u per windkracht
 const SNOW_ICE = [56, 57, 66, 67, 71, 73, 75, 77, 85, 86];
+const WET_CODES = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86]; // motregen, regen, sneeuw
 const WORD = ['Go!', 'Twijfel', 'No go'];
 const UNSURE = 4; // vanaf zoveel dagen vooruit is de verwachting onzeker
 const DAYS_AHEAD = 7; // zoveel dagen in de lijst Komende dagen
 
 // Schattingen
-const WET_CAP = 1.0;     // mm water dat een wegdek maximaal vasthoudt
-const WET_NAT = 0.25;    // mm: vanaf hier zeiknat (no go)
+const WET_CAP = 0.6;     // mm water dat een wegdek maximaal vasthoudt (de rest loopt weg)
+const WET_NAT = 0.15;    // mm: vanaf hier nat (no go); al een paar tiende mm motregen maakt de weg kletsnat
 const WET_VOCHT = 0.03;  // mm: tot hier droog, daartussen bijna droog (go)
 const SALT_TEMP = 0.5;   // °C wegdek of lucht: gemeenten strooien als het hieronder komt...
                          // ...en het wegdek vochtig is (regen, natte weg of rijp)
@@ -27,7 +28,7 @@ const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); re
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 let cfg = {...DEF, ...load(KEY, {})};
 delete cfg.wk;
-let data = null, fetchedAt = 0, sel = null;
+let data = null, fetchedAt = 0, sel = null, obs = null;
 
 const pad = n => String(n).padStart(2, '0');
 const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -45,9 +46,10 @@ function prep(L) {
   for (let i = 0; i < n; i++) {
     const p = h.precipitation[i] ?? 0, e = h.et0_fao_evapotranspiration[i] ?? 0, w = h.wind_speed_10m[i] ?? 0;
     const t = h.temperature_2m[i] ?? 10, s = h.soil_temperature_0cm[i] ?? t, dew = h.dew_point_2m?.[i];
-    // waterfilm op het wegdek: regen erbij, verdamping (zon, warmte, wind) eraf
-    W = Math.min(WET_CAP, W + p);
-    W = Math.max(0, W - (2 * e + 0.01 + 0.0015 * w));
+    // waterfilm op het wegdek: zolang het regent of motregent droogt de weg niet op;
+    // daarna verdamping (zon, warmte, wind), in de winter en bij vochtige lucht veel trager
+    if (p > 0 || WET_CODES.includes(h.weather_code[i])) W = Math.min(WET_CAP, W + Math.max(p, 0.02));
+    else W = Math.max(0, W - dryRate(h.time[i], e, w, t, dew));
     L.wet[i] = W;
     // strooimoment: koud wegdek én vocht (neerslag, natte weg of rijp: wegdek kouder dan dauwpunt)
     const cold = Math.min(t, s) <= SALT_TEMP;
@@ -58,6 +60,32 @@ function prep(L) {
     L.trig[i] = act ? trig : '';
     L.last[i] = last;
   }
+}
+
+function dryRate(time, e, w, t, dew) {
+  const mo = +time.slice(5, 7);
+  const season = [11, 12, 1, 2].includes(mo) ? 0.75 : [3, 10].includes(mo) ? 0.9 : 1;
+  const humid = dew != null && t - dew < 1.5 ? 0.7 : 1; // bijna verzadigde lucht: weg droogt nauwelijks
+  return (2 * e + 0.02 + 0.0015 * w) * season * humid;
+}
+
+// gemeten regen (Buienradar-meetstation dichtbij) verwerken in de afgelopen uren:
+// valt er meer dan het model dacht, dan telt de gemeten hoeveelheid
+function applyObs(L, loc) {
+  L.obs = null;
+  if (!obs?.length || !loc) return;
+  const km = m => Math.hypot((m.lat - loc.lat) * 111, (m.lon - loc.lon) * 111 * Math.cos(loc.lat * Math.PI / 180));
+  const m = obs.reduce((a, b) => km(b) < km(a) ? b : a);
+  const age = Date.now() - new Date(m.ts);
+  if (km(m) > 30 || age > 3 * 3600e3 || age < -15 * 60e3) return;
+  const h = L.h, i = h.time.indexOf(m.ts.slice(0, 13) + ':00');
+  if (i < 24) return;
+  const k = Math.min(h.time.length - 1, i + (+m.ts.slice(14, 16) >= 30 ? 1 : 0)), p = h.precipitation;
+  p[k] = Math.max(p[k] ?? 0, m.h1);
+  let sum = 0; for (let j = k - 23; j <= k; j++) sum += p[j] ?? 0;
+  const extra = m.h24 - sum;
+  if (extra > 0.05) { let j = k; for (let x = k; x > k - 24; x--) if ((p[x] ?? 0) > 0) { j = x; break; } p[j] = (p[j] ?? 0) + extra; }
+  L.obs = m;
 }
 
 const shortDay = ts => { const d = new Date(ts.slice(0, 10) + 'T12:00'); return `${DN[d.getDay()]} ${d.getDate()} ${MN[d.getMonth()]}`; };
@@ -72,6 +100,7 @@ function evalHour(L, i) {
   const v = h.visibility[i], c = h.weather_code[i] ?? 0, m = Math.min(t, s), b = bft(w);
 
   if (p >= 0.1) add('regen', 2, `Regen (${pp}% kans)`, 'Regen', 1000 + p);
+  else if ([51, 53, 55].includes(c)) add('regen', 1, 'Kans op motregen', 'Kans op motregen', 900);
   else if (pp >= 50) add('regen', 2, `${pp}% kans`, `Regenkans ${pp}%`, pp);
   else if (pp >= 25) add('regen', 1, `${pp}% kans`, `Regenkans ${pp}%`, pp);
   else add('regen', 0, `Droog (${pp}% kans)`, '', pp);
@@ -272,7 +301,7 @@ function renderRules() {
     'Vorst: wegdek of lucht 0 °C of kouder (tot 2 °C: twijfel)',
     `Pekel: na een koud én vochtig wegdek (≤ ${fmt(SALT_TEMP, 1)} °C met regen, natte weg of rijp) strooien gemeenten; no go tot er ${SALT_WASH} mm regen is gevallen`,
     'Regen, of regenkans 50% of meer (25–50%: twijfel)',
-    'Zeiknat wegdek; bijna droog is go',
+    'Nat wegdek; bijna droog is go. Tijdens motregen droogt de weg niet, in de winter droogt hij traag. Gemeten regen van Buienradar telt mee',
     `Wind: windkracht ${cfg.bft} of meer, of stoten vanaf 75 km/u`,
     `Mist: zicht onder ${cfg.vis} meter`,
     'Kou op zich telt niet mee',
@@ -285,9 +314,22 @@ const showMsg = t => { $('#msg').innerHTML = t ? `<div class="msg">${esc(t)}</di
 
 // ---------- data ----------
 const locKey = () => JSON.stringify([cfg.home, cfg.work]);
-function use(raw) { data = raw.map(x => { const L = {h: x.hourly}; prep(L); return L; }); if (!cfg.work) data.length = 1; render(); }
+function use(raw) {
+  const locs = [cfg.home, cfg.work];
+  data = raw.map((x, n) => { const L = {h: {...x.hourly, precipitation: x.hourly.precipitation.slice()}}; applyObs(L, locs[n]); prep(L); return L; });
+  if (!cfg.work) data.length = 1; render();
+}
+async function getObs() {
+  try {
+    const r = await fetch('https://data.buienradar.nl/2.0/feed/json'); if (!r.ok) return null;
+    return (await r.json()).actual.stationmeasurements.filter(m => m.rainFallLast24Hour != null && m.timestamp)
+      .map(m => ({name: m.stationname.replace('Meetstation ', ''), lat: m.lat, lon: m.lon, ts: m.timestamp, h1: m.rainFallLastHour ?? 0, h24: m.rainFallLast24Hour}));
+  } catch { return null; }
+}
 function reprep() { if (data) use(data.map(L => ({hourly: L.h}))); }
-function stamp() { if (!fetchedAt) return; const d = new Date(fetchedAt); $('#stamp').textContent = `Bijgewerkt ${pad(d.getHours())}:${pad(d.getMinutes())} · ${cfg.home?.name ?? ''}${cfg.work ? ' en ' + cfg.work.name : ''}`; }
+function stamp() { if (!fetchedAt) return; const d = new Date(fetchedAt); $('#stamp').textContent = `Bijgewerkt ${pad(d.getHours())}:${pad(d.getMinutes())} · ${cfg.home?.name ?? ''}${cfg.work ? ' en ' + cfg.work.name : ''}`;
+  const st = [...new Set((data || []).map(L => L.obs?.name).filter(Boolean))];
+  if (st.length) $('#stamp').textContent += ` · gemeten regen: ${st.join(' en ')}`; }
 
 async function refresh(force) {
   if (!cfg.home) return;
@@ -297,9 +339,9 @@ async function refresh(force) {
   const u = `https://api.open-meteo.com/v1/forecast?latitude=${locs.map(l => l.lat).join(',')}&longitude=${locs.map(l => l.lon).join(',')}&hourly=${vars}&past_days=7&forecast_days=8&timezone=Europe%2FAmsterdam`;
   $('#stamp').textContent = 'Bijwerken…';
   try {
-    const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const [r, o] = await Promise.all([fetch(u), getObs()]); if (!r.ok) throw new Error('HTTP ' + r.status);
     let j = await r.json(); if (!Array.isArray(j)) j = [j];
-    fetchedAt = Date.now(); store(CACHE, {at: fetchedAt, key: locKey(), j});
+    obs = o; fetchedAt = Date.now(); store(CACHE, {at: fetchedAt, key: locKey(), j, obs});
     use(j); showMsg('');
   } catch (e) {
     showMsg(data ? 'Geen verbinding. Je ziet het laatst opgehaalde weer.' : 'Het weer kon niet worden opgehaald. Controleer je internet en probeer het opnieuw.');
@@ -421,7 +463,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { se
 
 // ---------- start ----------
 const c = load(CACHE, null);
-if (c && c.key === locKey()) { fetchedAt = c.at; use(c.j); stamp(); }
+if (c && c.key === locKey()) { fetchedAt = c.at; obs = c.obs || null; use(c.j); stamp(); }
 render();
 if (!cfg.home) openSettings(); else refresh(true);
 }
