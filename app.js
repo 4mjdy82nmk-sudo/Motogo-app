@@ -164,6 +164,19 @@ function judgeDay(d) {
   return {d, day, isWork, slots, lv};
 }
 
+// werkdag: regent het tussen heen en terug (waar de motor geparkeerd staat)?
+function rainBetween(J) {
+  if (!J.isWork) return '';
+  const L = data[1] || data[0], from = J.slots[0].hrs.at(-1) + 1, to = J.slots[1].hrs[0] - 1;
+  const wet = [];
+  for (let H = from; H <= to; H++) { const i = idx(L, J.day, H); if (i >= 0 && (L.h.precipitation[i] ?? 0) >= 0.1) wet.push([H, L.h.precipitation[i]]); }
+  if (!wet.length) return '';
+  const max = Math.max(...wet.map(x => x[1]));
+  const kind = max < 0.5 ? 'lichte regen' : max < 2 ? 'regen' : 'flinke regen';
+  const span = `${wet[0][0]}–${wet.at(-1)[0] + 1} uur`;
+  return `Tussendoor ${kind}, ${span}.${J.lv === 0 ? ' Je ritten blijven droog.' : ''}`;
+}
+
 // welke dag tonen: vandaag, maar vanaf 16:00 (of als de dag al voorbij is) morgen
 const TOMORROW_FROM = 16 * 60;
 function autoDay() {
@@ -180,7 +193,7 @@ function dayName(d) {
 }
 
 function render() {
-  if (!cfg.home) { setHero(null, 'Welkom'); $('#day').textContent = ''; $('#when').textContent = 'Stel eerst je woonplaats in'; return; }
+  if (!cfg.home) { setHero(null, 'Welkom'); $('#day').textContent = ''; $('#between').textContent = ''; $('#when').textContent = 'Stel eerst je woonplaats in'; return; }
   if (!data) return;
   // altijd een week vooruit: vandaag + 6 dagen
   const offs = Array.from({length: DAYS_AHEAD}, (_, o) => o).filter(o => data[0].h.time.includes(`${dayKey(addDays(o))}T12:00`));
@@ -192,6 +205,7 @@ function render() {
   const wd = sel <= 1 ? DN[J.d.getDay()] + ' ' : '';
   $('#when').textContent = `${wd}${J.d.getDate()} ${MN[J.d.getMonth()]} · ${J.isWork ? 'werkdag' : 'vrije dag'}${sel >= UNSURE ? ' · onzeker' : ''}`;
   $('#slots').className = 'slots n' + J.slots.length;
+  $('#between').textContent = rainBetween(J);
   $('#slots').innerHTML = J.slots.map(s => `<div class="slot l${s.lv ?? 0}"><div class="k"><b>${esc(s.name)}</b> <span>${esc(s.label)}</span></div>
     <div class="v cond"><i></i>${s.lv == null ? '–' : WORD[s.lv]}</div><div class="r">${esc(s.why || 'Alles in orde')}</div></div>`).join('');
   $('#det').innerHTML = J.slots.map(detail).join('');
